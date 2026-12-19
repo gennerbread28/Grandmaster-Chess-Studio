@@ -1,0 +1,2120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Grandmaster Chess Studio v6.0</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:wght@600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        /* =====================================================================
+           DESIGN TOKENS & THEME VARIABLES
+           ===================================================================== */
+        :root {
+            --bg-main: #111318;
+            --bg-panel: rgba(24, 27, 34, 0.72);
+            --bg-panel-solid: #181b22;
+            --border-subtle: rgba(255, 255, 255, 0.11);
+            --text-primary: #f1f5f9;
+            --text-muted: #94a3b8;
+            --accent: #81b64c;
+            --accent-hover: #93c95b;
+            --accent-glow: rgba(129, 182, 76, 0.35);
+            --sq-light: #ebecd0;
+            --sq-dark: #739552;
+            --font-display: 'Inter', sans-serif;
+            --card-blur: blur(16px);
+            --radius-ui: 14px;
+        }
+
+        /* Event Themes (Decoupled from Board Palette) */
+        body[data-theme="christmas"] {
+            --bg-main: #0b1622;
+            --bg-panel: rgba(15, 32, 49, 0.74);
+            --bg-panel-solid: #0f2031;
+            --accent: #38bdf8;
+            --accent-hover: #7dd3fc;
+            --accent-glow: rgba(56, 189, 248, 0.35);
+        }
+        body[data-theme="halloween"] {
+            --bg-main: #140c0a;
+            --bg-panel: rgba(28, 17, 14, 0.78);
+            --bg-panel-solid: #1c110e;
+            --accent: #f97316;
+            --accent-hover: #fb923c;
+            --accent-glow: rgba(249, 115, 22, 0.38);
+        }
+        body[data-theme="sakura"] {
+            --bg-main: #1b1116;
+            --bg-panel: rgba(38, 22, 30, 0.74);
+            --bg-panel-solid: #26161e;
+            --accent: #f472b6;
+            --accent-hover: #f9a8d4;
+            --accent-glow: rgba(244, 114, 182, 0.35);
+        }
+        body[data-theme="midnight"] {
+            --bg-main: #070914;
+            --bg-panel: rgba(14, 19, 38, 0.78);
+            --bg-panel-solid: #0e1326;
+            --accent: #818cf8;
+            --accent-hover: #a5b4fc;
+            --accent-glow: rgba(129, 140, 248, 0.38);
+        }
+
+        /* UI Surface Styles: Glass / Solid / Classical */
+        body[data-surface="glass"] .studio-surface {
+            background: var(--bg-panel);
+            backdrop-filter: var(--card-blur);
+            -webkit-backdrop-filter: var(--card-blur);
+            border: 1px solid var(--border-subtle);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255,255,255,0.06);
+        }
+        body[data-surface="solid"] .studio-surface {
+            background: var(--bg-panel-solid);
+            backdrop-filter: none;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+        }
+        body[data-surface="classical"] {
+            --font-display: 'Playfair Display', Georgia, serif;
+            --bg-main: #17120e;
+            --bg-panel: rgba(36, 27, 20, 0.92);
+            --bg-panel-solid: #241b14;
+            --border-subtle: rgba(212, 175, 55, 0.28);
+            --accent: #d4af37;
+            --accent-hover: #e5c358;
+            --accent-glow: rgba(212, 175, 55, 0.3);
+        }
+        body[data-surface="classical"] .studio-surface {
+            background: var(--bg-panel);
+            border: 1px solid rgba(212, 175, 55, 0.28);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(212, 175, 55, 0.08);
+        }
+        body[data-surface="classical"] .display-font {
+            font-family: 'Playfair Display', Georgia, serif;
+        }
+
+        /* Board Color Palettes */
+        body[data-board="green"] { --sq-light: #ebecd0; --sq-dark: #739552; }
+        body[data-board="wood"]  { --sq-light: #f0d9b5; --sq-dark: #b58863; }
+        body[data-board="slate"] { --sq-light: #dee3e6; --sq-dark: #788a9a; }
+        body[data-board="rose"]  { --sq-light: #f7e4e8; --sq-dark: #b86f83; }
+        body[data-board="night"] { --sq-light: #8e9aaf; --sq-dark: #3b4252; }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            margin: 0;
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-main);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+            transition: background 0.35s ease;
+        }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        /* Ambient Seasonal Canvas */
+        #ambientCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Zen Mode */
+        body.zen-mode #studioHeader,
+        body.zen-mode #hubsStrip,
+        body.zen-mode #matchControlsBar,
+        body.zen-mode #logsDrawer,
+        body.zen-mode #reviewDrawer {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.96);
+        }
+        body.zen-mode #exitZenBtn {
+            display: inline-flex;
+        }
+        #exitZenBtn { display: none; }
+
+        /* Buttons */
+        .studio-btn {
+            transition: all 0.16s ease;
+            cursor: pointer;
+        }
+        .studio-btn:active { transform: scale(0.95); }
+        .accent-btn {
+            background: var(--accent);
+            color: #0b0e12;
+            box-shadow: 0 4px 16px var(--accent-glow);
+        }
+        .accent-btn:hover { background: var(--accent-hover); }
+
+        /* Board Stage */
+        #boardWrapper {
+            position: relative;
+            width: min(76vw, 72vh, 560px);
+            aspect-ratio: 1 / 1;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 18px 48px rgba(0, 0, 0, 0.58), 0 0 0 2px rgba(255,255,255,0.08);
+        }
+        #pauseOverlay {
+            position: absolute;
+            inset: 0;
+            z-index: 25;
+            background: rgba(10, 12, 16, 0.78);
+            backdrop-filter: blur(6px);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            text-align: center;
+        }
+        #pauseOverlay.active {
+            display: flex;
+        }
+        #chessBoard {
+            width: 100%;
+            height: 100%;
+            display: grid;
+            grid-template-columns: repeat(8, minmax(0, 1fr));
+            grid-template-rows: repeat(8, minmax(0, 1fr));
+            position: relative;
+            z-index: 2;
+        }
+        .square {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: visible;
+            cursor: pointer;
+        }
+        .square.light { background: var(--sq-light); color: var(--sq-dark); }
+        .square.dark { background: var(--sq-dark); color: var(--sq-light); }
+        .square.selected { box-shadow: inset 0 0 0 4px rgba(56, 189, 248, 0.85); }
+        .square.last-move { background-color: rgba(245, 224, 96, 0.42); }
+        .square.in-check { box-shadow: inset 0 0 18px 6px rgba(239, 68, 68, 0.85); }
+        .square.premove-target { box-shadow: inset 0 0 0 3px rgba(244, 63, 94, 0.85); }
+        .piece-svg {
+            width: 86%;
+            height: 86%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            z-index: 3;
+        }
+        .piece-svg svg {
+            width: 100%;
+            height: 100%;
+            display: block;
+            overflow: visible;
+        }
+        .legal-dot {
+            position: absolute;
+            width: 26%;
+            height: 26%;
+            border-radius: 9999px;
+            background: rgba(0, 0, 0, 0.28);
+            z-index: 4;
+            pointer-events: none;
+        }
+        .legal-ring {
+            position: absolute;
+            inset: 6%;
+            border-radius: 9999px;
+            border: 4px solid rgba(0, 0, 0, 0.28);
+            z-index: 4;
+            pointer-events: none;
+        }
+        /* Piece Style Variants (Safe solid fills, no transform/clip glitches) */
+        body[data-pieces="royal"] .piece-svg svg path[fill="#fff"],
+        body[data-pieces="royal"] .piece-svg svg g[fill="#fff"] { fill: #fef3c7 !important; }
+        body[data-pieces="royal"] .piece-svg svg path[fill="#18181b"],
+        body[data-pieces="royal"] .piece-svg svg g[fill="#18181b"] { fill: #451a03 !important; }
+        body[data-pieces="glass"] .piece-svg svg { opacity: 0.88; }
+        body[data-pieces="glass"] .piece-svg svg path[fill="#fff"],
+        body[data-pieces="glass"] .piece-svg svg g[fill="#fff"] { fill: #bae6fd !important; }
+        body[data-pieces="glass"] .piece-svg svg path[fill="#18181b"],
+        body[data-pieces="glass"] .piece-svg svg g[fill="#18181b"] { fill: #1e3a8a !important; }
+        /* Drag-to-Move Ghost Piece */
+        #dragGhost {
+            position: fixed;
+            pointer-events: none;
+            z-index: 9999;
+            width: 64px;
+            height: 64px;
+            transform: translate(-50%, -50%);
+            display: none;
+        }
+        #dragGhost svg { width: 100%; height: 100%; display: block; }
+        .square.dragging .piece-svg { opacity: 0.25; }
+        .move-rating-badge {
+            position: absolute;
+            top: 3px;
+            right: 3px;
+            width: 18px;
+            height: 18px;
+            border-radius: 9999px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: 900;
+            color: #fff;
+            z-index: 6;
+            pointer-events: none;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+            animation: badgePop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        @keyframes badgePop {
+            0% { transform: scale(0.4); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .setting-thumb-btn {
+            position: relative;
+            overflow: hidden;
+            border-radius: 10px;
+            border: 1.5px solid rgba(255,255,255,0.12);
+            transition: all 0.16s ease;
+            cursor: pointer;
+        }
+        .setting-thumb-btn:hover { transform: translateY(-1px); border-color: rgba(255,255,255,0.35); }
+        .setting-thumb-btn.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-glow); }
+        .coord-rank {
+            position: absolute;
+            top: 2px;
+            left: 4px;
+            font-size: 9px;
+            font-weight: 800;
+            opacity: 0.78;
+            pointer-events: none;
+            z-index: 1;
+        }
+        .coord-file {
+            position: absolute;
+            bottom: 1px;
+            right: 4px;
+            font-size: 9px;
+            font-weight: 800;
+            opacity: 0.78;
+            pointer-events: none;
+            z-index: 1;
+        }
+        #arrowSvg {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* Crisp Single-Layer Hover-Blur Cards (Puzzles & Personas) */
+        .hover-blur-card {
+            position: relative;
+            overflow: hidden;
+            border-radius: 14px;
+            border: 1px solid rgba(255,255,255,0.12);
+            background: #14171d;
+            cursor: pointer;
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .hover-blur-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--accent);
+            box-shadow: 0 12px 28px rgba(0,0,0,0.45);
+        }
+        .hover-blur-card .card-media {
+            transition: filter 0.24s ease, transform 0.24s ease;
+            will-change: filter, transform;
+        }
+        .hover-blur-card:hover .card-media {
+            filter: blur(3px) brightness(0.42) scale(1.03);
+        }
+        .hover-blur-card .card-hover-overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+            text-align: center;
+            opacity: 0;
+            transition: opacity 0.2s ease;
+            pointer-events: none;
+            z-index: 5;
+        }
+        .hover-blur-card:hover .card-hover-overlay {
+            opacity: 1;
+        }
+
+        /* Side Drawers */
+        .side-drawer {
+            position: fixed;
+            top: 64px;
+            bottom: 12px;
+            width: 310px;
+            max-width: calc(100vw - 24px);
+            z-index: 40;
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+        }
+        #logsDrawer {
+            left: 12px;
+            transform: translateX(-115%);
+            opacity: 0;
+            pointer-events: none;
+        }
+        #logsDrawer.open {
+            transform: translateX(0);
+            opacity: 1;
+            pointer-events: auto;
+        }
+        #reviewDrawer {
+            right: 12px;
+            transform: translateX(115%);
+            opacity: 0;
+            pointer-events: none;
+        }
+        #reviewDrawer.open {
+            transform: translateX(0);
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        /* Eval Bar */
+        #evalBarWrap {
+            width: 18px;
+            border-radius: 999px;
+            overflow: hidden;
+            background: #2b2d31;
+            border: 1px solid rgba(255,255,255,0.12);
+            position: relative;
+            flex-shrink: 0;
+        }
+        #evalBarFill {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 50%;
+            background: #f8fafc;
+            transition: height 0.35s ease;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.16); border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.28); }
+    </style>
+</head>
+<body data-theme="obsidian" data-surface="glass" data-board="green" class="flex flex-col min-h-screen">
+
+    <!-- Ambient Theme Animation Canvas -->
+    <canvas id="ambientCanvas"></canvas>
+
+    <!-- Floating Exit Zen Mode Button -->
+    <button id="exitZenBtn" class="studio-btn fixed top-4 right-4 z-50 studio-surface items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white shadow-lg">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>
+        Exit Zen
+    </button>
+
+    <!-- Top Header -->
+    <header id="studioHeader" class="relative z-30 h-14 px-3 sm:px-5 flex items-center justify-between gap-2 studio-surface border-t-0 border-x-0 transition-all">
+        <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-xl flex items-center justify-center shadow" style="background: var(--accent);">
+                <svg class="w-5 h-5 text-slate-950" viewBox="0 0 24 24" fill="currentColor"><path d="M19 22H5v-2h14v2M17.16 8.26A8.94 8.94 0 0 0 19 3H5c0 1.93.61 3.71 1.65 5.18L5 20h14l-1.84-11.74zM12 10a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg>
+            </div>
+            <div class="truncate">
+                <h1 class="display-font text-sm sm:text-base font-extrabold tracking-tight text-white truncate">Grandmaster Chess Studio</h1>
+                <div class="text-[10px] text-slate-400 font-medium hidden sm:block">v6.0 • Dual-Drawer • Visual Personas • Seasonal FX</div>
+            </div>
+        </div>
+
+        <!-- Top-Right Navigation & View Toggles -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button id="toggleLogsBtn" class="studio-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-xs font-bold text-slate-200" title="Toggle Left Logs Drawer">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+                <span class="hidden sm:inline">Logs</span>
+            </button>
+            <button id="toggleReviewBtn" class="studio-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-xs font-bold text-slate-200" title="Toggle Right Game Review Drawer">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18M7 14l4-4 4 4 5-6"/></svg>
+                <span class="hidden sm:inline">Review</span>
+            </button>
+            <button id="quickThemeBtn" class="studio-btn p-2 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-slate-200" title="Cycle Theme & Animation">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            </button>
+            <button id="zenModeBtn" class="studio-btn p-2 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-slate-200" title="Zen Focus Mode">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+            </button>
+            <button id="toggleSoundBtn" class="studio-btn p-2 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-slate-200" title="Mute / Unmute Audio">
+                <svg id="soundIconOn" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                <svg id="soundIconOff" class="w-4 h-4 hidden text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+            </button>
+            <button id="openSettingsBtn" class="studio-btn p-2 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-slate-200" title="Studio Settings">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- LEFT DRAWER: Studio Logs & Telemetry -->
+    <aside id="logsDrawer" class="side-drawer studio-surface p-3.5 gap-3">
+        <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+            <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-white">Logs & Telemetry</span>
+            </div>
+            <button id="closeLogsBtn" class="studio-btn p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-center">
+            <div class="bg-black/30 rounded-xl p-2 border border-white/5">
+                <div class="text-[10px] text-slate-400 uppercase font-bold">Depth</div>
+                <div id="telDepth" class="mono text-sm font-bold text-cyan-300">--</div>
+            </div>
+            <div class="bg-black/30 rounded-xl p-2 border border-white/5">
+                <div class="text-[10px] text-slate-400 uppercase font-bold">Nodes</div>
+                <div id="telNodes" class="mono text-sm font-bold text-emerald-300">--</div>
+            </div>
+        </div>
+        <div id="logsList" class="flex-1 overflow-y-auto flex flex-col gap-1.5 text-[11px] mono pr-1">
+            <div class="text-slate-400 p-2 rounded-lg bg-black/25 border border-white/5">[SYS] Studio v6.0 initialized.</div>
+        </div>
+        <!-- Collapsible Rules & Tutorial Checklist -->
+        <details class="bg-black/30 rounded-xl border border-white/10 text-[10px]">
+            <summary class="px-2.5 py-2 font-extrabold uppercase tracking-wider text-emerald-300 cursor-pointer select-none">Rules & Tutorial Checklist</summary>
+            <div class="px-2.5 pb-2.5 flex flex-col gap-1 text-slate-300 leading-snug border-t border-white/5 pt-2">
+                <div><span class="text-emerald-400 font-bold">✓ Drag & Click Move:</span> Drag pieces or click to move (Mouse & Touch).</div>
+                <div><span class="text-emerald-400 font-bold">✓ Castling (O-O / O-O-O):</span> King moves 2 squares toward rook if neither moved and path is safe.</div>
+                <div><span class="text-emerald-400 font-bold">✓ En Passant:</span> Capture an enemy pawn immediately after its 2-square opening push.</div>
+                <div><span class="text-emerald-400 font-bold">✓ Pawn Promotion:</span> Reaching the last rank promotes automatically to a Queen.</div>
+                <div><span class="text-emerald-400 font-bold">✓ 3-Fold Repetition:</span> Same position 3 times triggers a Draw.</div>
+                <div><span class="text-emerald-400 font-bold">✓ 50-Move Rule:</span> 100 plies with no pawn move or capture triggers a Draw.</div>
+                <div><span class="text-emerald-400 font-bold">✓ Modes:</span> Standard, Chess960, King of the Hill, 3-Check, Horde.</div>
+            </div>
+        </details>
+        <button id="clearLogsBtn" class="studio-btn w-full py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-bold text-slate-300">Clear Logs</button>
+    </aside>
+
+    <!-- RIGHT DRAWER: Move History & Game Review -->
+    <aside id="reviewDrawer" class="side-drawer studio-surface p-3.5 gap-3">
+        <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+            <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18M7 14l4-4 4 4 5-6"/></svg>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-white">Game Review</span>
+            </div>
+            <button id="closeReviewBtn" class="studio-btn p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <!-- Coach Insights Card -->
+        <div id="coachCard" class="bg-black/30 border border-white/10 rounded-xl p-3 flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span id="coachRatingIcon" class="w-6 h-6 shrink-0 flex items-center justify-center rounded-full text-[11px] font-black text-white"></span>
+                    <span id="coachRatingHeadline" class="text-xs font-extrabold text-white truncate">Coach Insights</span>
+                </div>
+                <button id="runFullReviewBtn" class="studio-btn px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-500/40 text-[10px] font-extrabold text-emerald-300 shrink-0">Analyze</button>
+            </div>
+            <p id="coachCommentary" class="text-[11px] text-slate-300 leading-relaxed">Make your opening move or start a match to receive live evaluation and commentary.</p>
+            <div id="ratingSummaryGrid" class="grid grid-cols-4 gap-1 pt-1 border-t border-white/10 text-[9px] mono text-center"></div>
+        </div>
+
+        <!-- Eval Sparkline -->
+        <div class="bg-black/30 border border-white/10 rounded-xl p-2">
+            <div class="text-[10px] uppercase font-bold text-slate-400 mb-1">Evaluation Graph</div>
+            <svg id="evalSparkline" viewBox="0 0 260 56" class="w-full h-14 overflow-visible"></svg>
+        </div>
+
+        <!-- Move History List -->
+        <div class="flex-1 overflow-y-auto bg-black/25 border border-white/5 rounded-xl p-2">
+            <div id="moveHistoryGrid" class="grid grid-cols-3 gap-x-2 gap-y-1 text-xs mono text-slate-200"></div>
+        </div>
+
+        <!-- Cinema Auto-Replay Controls -->
+        <div class="bg-black/35 border border-white/10 rounded-xl p-2 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between text-[10px] font-bold uppercase text-slate-400">
+                <span>Cinema Replay</span>
+                <span id="replayStepLabel" class="mono text-cyan-300">Live</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <button id="replayPrevBtn" class="studio-btn px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white" title="Previous Ply">⏮</button>
+                <button id="replayPlayBtn" class="studio-btn accent-btn flex-1 py-1 rounded-lg text-xs font-extrabold">▶ Play</button>
+                <button id="replayNextBtn" class="studio-btn px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white" title="Next Ply">⏭</button>
+                <button id="replayLiveBtn" class="studio-btn px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold text-emerald-300" title="Return to Live Board">Live</button>
+                <select id="replaySpeedSelect" class="bg-black/50 border border-white/15 rounded-lg px-1.5 py-1 text-[10px] mono text-white">
+                    <option value="1200">0.75x</option>
+                    <option value="850" selected>1x</option>
+                    <option value="550">1.5x</option>
+                    <option value="320">2x</option>
+                </select>
+            </div>
+        </div>
+    </aside>
+
+    <!-- MAIN CENTER WORKSPACE -->
+    <main class="relative z-10 flex-1 flex flex-col items-center justify-center px-2 sm:px-4 py-3 gap-2.5">
+
+        <!-- Hubs & Studio Strip -->
+        <div id="hubsStrip" class="flex flex-wrap items-center justify-center gap-2 transition-all">
+            <button id="openModesBtn" class="studio-btn studio-surface inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-100 hover:border-white/30">
+                <svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                Modes & Time
+            </button>
+            <button id="openPuzzlesBtn" class="studio-btn studio-surface inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-100 hover:border-white/30">
+                <svg class="w-3.5 h-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19.439 7.85c-.049.322.059.648.289.878l1.568 1.568c.47.47.706 1.087.706 1.704s-.235 1.233-.706 1.704l-1.611 1.611a.98.98 0 0 1-.837.276c-.47-.07-.802-.48-.968-.925a2.501 2.501 0 1 0-3.214 3.214c.446.166.855.497.925.968a.979.979 0 0 1-.276.837l-1.61 1.61a2.404 2.404 0 0 1-1.705.707 2.402 2.402 0 0 1-1.704-.706l-1.568-1.568a1.026 1.026 0 0 0-.877-.29c-.493.074-.84.504-1.02.968a2.5 2.5 0 1 1-3.237-3.237c.464-.18.894-.527.967-1.02a1.026 1.026 0 0 0-.289-.877l-1.568-1.568A2.402 2.402 0 0 1 1.998 12c0-.617.236-1.234.706-1.704L4.23 8.77c.24-.24.581-.353.917-.303.515.077.877.528 1.073 1.01a2.5 2.5 0 1 0 3.259-3.259c-.482-.196-.933-.558-1.01-1.073-.05-.336.062-.676.303-.917l1.525-1.525A2.402 2.402 0 0 1 12 1.998c.617 0 1.234.236 1.704.706l1.568 1.568c.23.23.556.338.877.29.493-.074.84-.504 1.02-.968a2.5 2.5 0 1 1 3.237 3.237c-.464.18-.894.527-.967 1.02Z"/></svg>
+                Puzzles
+            </button>
+            <button id="openPersonaBtn" class="studio-btn studio-surface inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-100 hover:border-white/30">
+                <svg class="w-3.5 h-3.5 text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                Personas
+            </button>
+            <button id="openFenBtn" class="studio-btn studio-surface inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-100 hover:border-white/30">
+                <svg class="w-3.5 h-3.5 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                FEN / PGN
+            </button>
+        </div>
+
+        <!-- Top Player Bar (Opponent) -->
+        <div class="w-full max-w-[586px] flex items-center justify-between px-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div id="topAvatar" class="w-8 h-8 rounded-lg overflow-hidden border border-white/15 shrink-0"></div>
+                <div class="min-w-0">
+                    <div id="topName" class="text-xs sm:text-sm font-extrabold text-white truncate">Magnus Carlsen</div>
+                    <div id="topMeta" class="text-[10px] text-slate-400 font-semibold">Elo 2882 • Universal Grinder</div>
+                </div>
+            </div>
+            <div id="topClock" class="mono text-sm font-extrabold px-3 py-1 rounded-lg bg-black/45 border border-white/10 text-slate-200">--:--</div>
+        </div>
+
+        <!-- Board + Eval Bar -->
+        <div class="flex items-stretch gap-2">
+            <div id="evalBarWrap"><div id="evalBarFill"></div></div>
+            <div id="boardWrapper">
+                <div id="chessBoard"></div>
+                <svg id="arrowSvg" viewBox="0 0 800 800"></svg>
+                <div id="pauseOverlay">
+                    <div class="text-lg font-extrabold text-white tracking-wide">Match Paused</div>
+                    <p class="text-xs text-slate-300">Clocks and engine timers are frozen.</p>
+                    <button id="resumeOverlayBtn" class="studio-btn accent-btn px-4 py-1.5 rounded-xl text-xs font-extrabold">Resume Match</button>
+                </div>
+            </div>
+        </div>
+        <!-- Active Match Controls Slim Single-Row Bar -->
+        <div id="matchControlsBar" class="studio-surface rounded-2xl px-2.5 py-2 flex flex-wrap items-center justify-center gap-1.5 transition-all">
+            <button id="newGameBtn" class="studio-btn accent-btn px-3 py-1.5 rounded-xl text-xs font-extrabold">New Game</button>
+            <button id="pauseBtn" class="studio-btn px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-xs font-bold text-amber-300">Pause</button>
+            <button id="resignBtn" class="studio-btn px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-xs font-bold text-rose-300">Resign</button>
+            <button id="undoBtn" class="studio-btn px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white">Undo</button>
+            <button id="hintBtn" class="studio-btn px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-cyan-300">Hint</button>
+            <button id="flipBtn" class="studio-btn px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white">Flip</button>
+            <button id="drawModeBtn" class="studio-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200" title="Toggle Arrow Draw Mode">
+                <span id="drawColorDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                Arrow
+            </button>
+            <button id="clearArrowsBtn" class="studio-btn px-2 py-1.5 rounded-xl bg-white/5 hover:bg-white/15 text-[11px] font-bold text-slate-400">Clear</button>
+        </div>
+
+        <!-- Bottom Player Bar (You) -->
+        <div class="w-full max-w-[586px] flex items-center justify-between px-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-xs font-black text-emerald-300 shrink-0">YOU</div>
+                <div class="min-w-0">
+                    <div id="bottomName" class="text-xs sm:text-sm font-extrabold text-white truncate">Player (White)</div>
+                    <div id="turnStatus" class="text-[10px] text-emerald-400 font-semibold">Your turn</div>
+                </div>
+            </div>
+            <div id="bottomClock" class="mono text-sm font-extrabold px-3 py-1 rounded-lg bg-black/45 border border-white/10 text-slate-200">--:--</div>
+        </div>
+    </main>
+
+    <!-- Personas & Custom Bot Creator Modal -->
+    <div id="personaModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-6">
+        <div class="studio-surface w-full max-w-3xl max-h-[88vh] rounded-2xl p-4 sm:p-5 flex flex-col gap-4 overflow-hidden">
+            <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                <h2 class="display-font text-lg font-extrabold text-white">Grandmaster Personas & Custom Bots</h2>
+                <button class="modal-close studio-btn p-1.5 rounded-lg hover:bg-white/10 text-slate-300" data-close="personaModal">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div id="personaGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 overflow-y-auto pr-1"></div>
+            <div class="bg-black/35 border border-white/10 rounded-xl p-3 flex flex-col gap-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-cyan-300">Create Custom Bot Profile</span>
+                    <input id="customPersonaName" type="text" placeholder="Bot name..." class="bg-black/50 border border-white/15 rounded-lg px-2.5 py-1 text-xs text-white w-40 outline-none">
+                </div>
+                <div class="grid grid-cols-3 gap-3 text-[10px]">
+                    <label class="flex flex-col gap-1 text-slate-300">
+                        <span>Depth: <b id="customDepthVal" class="text-white mono">2</b></span>
+                        <input id="customDepthSlider" type="range" min="1" max="3" value="2" class="accent-cyan-400">
+                    </label>
+                    <label class="flex flex-col gap-1 text-slate-300">
+                        <span>Risk: <b id="customRiskVal" class="text-white mono">20%</b></span>
+                        <input id="customRiskSlider" type="range" min="0" max="100" value="20" class="accent-amber-400">
+                    </label>
+                    <label class="flex flex-col gap-1 text-slate-300">
+                        <span>Elo: <b id="customEloVal" class="text-white mono">1800</b></span>
+                        <input id="customEloSlider" type="range" min="600" max="3200" step="50" value="1800" class="accent-emerald-400">
+                    </label>
+                </div>
+                <button id="saveCustomPersonaBtn" class="studio-btn accent-btn w-full py-1.5 rounded-xl text-xs font-extrabold">Save & Play Custom Bot</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Puzzles Hub Modal -->
+    <div id="puzzlesModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-6">
+        <div class="studio-surface w-full max-w-3xl max-h-[88vh] rounded-2xl p-4 sm:p-5 flex flex-col gap-4 overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                <h2 class="display-font text-lg font-extrabold text-white">Tactical Puzzles</h2>
+                <div class="flex items-center gap-2">
+                    <input id="puzzleSearch" type="text" placeholder="Search motif..." class="bg-black/45 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white w-36 sm:w-44 outline-none">
+                    <select id="puzzleDiffFilter" class="bg-black/45 border border-white/15 rounded-lg px-2 py-1.5 text-xs text-white">
+                        <option value="all">All Levels</option>
+                        <option value="Beginner">Beginner</option>
+                        <option value="Intermediate">Intermediate</option>
+                        <option value="Master">Master</option>
+                    </select>
+                    <button class="modal-close studio-btn p-1.5 rounded-lg hover:bg-white/10 text-slate-300" data-close="puzzlesModal">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div id="puzzlesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <!-- Modes & Time Controls Modal -->
+    <div id="modesModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-6">
+        <div class="studio-surface w-full max-w-lg rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+            <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                <h2 class="display-font text-lg font-extrabold text-white">Modes & Time Controls</h2>
+                <button class="modal-close studio-btn p-1.5 rounded-lg hover:bg-white/10 text-slate-300" data-close="modesModal">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="flex flex-col gap-2">
+                <div class="text-[10px] font-bold uppercase text-slate-400">Game Mode</div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <button class="mode-preset studio-btn py-1.5 px-2 rounded-xl bg-emerald-500/25 border border-emerald-400/50 text-[11px] font-bold text-white" data-mode="standard">Standard</button>
+                    <button class="mode-preset studio-btn py-1.5 px-2 rounded-xl bg-white/10 border border-white/10 text-[11px] font-bold text-slate-200" data-mode="chess960">Chess960</button>
+                    <button class="mode-preset studio-btn py-1.5 px-2 rounded-xl bg-white/10 border border-white/10 text-[11px] font-bold text-slate-200" data-mode="koth">King of the Hill</button>
+                    <button class="mode-preset studio-btn py-1.5 px-2 rounded-xl bg-white/10 border border-white/10 text-[11px] font-bold text-slate-200" data-mode="threecheck">3-Check</button>
+                    <button class="mode-preset studio-btn py-1.5 px-2 rounded-xl bg-white/10 border border-white/10 text-[11px] font-bold text-slate-200" data-mode="horde">Horde</button>
+                </div>
+            </div>
+            <div class="flex flex-col gap-2">
+                <div class="text-[10px] font-bold uppercase text-slate-400">Time Control</div>
+                <div class="grid grid-cols-4 gap-2">
+                    <button class="time-preset studio-btn py-1.5 rounded-xl bg-white/10 border border-white/10 text-[11px] font-bold text-white ring-2 ring-emerald-400" data-mins="0" data-inc="0">Untimed</button>
+                    <button class="time-preset studio-btn py-1.5 rounded-xl bg-white/10 border border-white/10 text-[11px] font-bold text-white" data-mins="1" data-inc="1">1 | 1</button>
+                    <button class="time-preset studio-btn py-1.5 rounded-xl bg-white/10 border border-white/10 text-[11px] font-bold text-white" data-mins="3" data-inc="2">3 | 2</button>
+                    <button class="time-preset studio-btn py-1.5 rounded-xl bg-white/10 border border-white/10 text-[11px] font-bold text-white" data-mins="10" data-inc="0">10 | 0</button>
+                </div>
+            </div>
+            <div class="flex flex-col gap-2">
+                <div class="text-[10px] font-bold uppercase text-slate-400">Your Side</div>
+                <div class="grid grid-cols-3 gap-2">
+                    <button class="side-preset studio-btn py-2 rounded-xl bg-white text-slate-900 text-xs font-extrabold" data-side="w">White</button>
+                    <button class="side-preset studio-btn py-2 rounded-xl bg-white/10 text-white text-xs font-extrabold" data-side="random">Random (?)</button>
+                    <button class="side-preset studio-btn py-2 rounded-xl bg-white/10 text-white text-xs font-extrabold" data-side="b">Black</button>
+                </div>
+            </div>
+            <button id="applyModeBtn" class="studio-btn accent-btn w-full py-2.5 rounded-xl text-sm font-extrabold">Start New Match</button>
+        </div>
+    </div>
+
+    <!-- FEN / PGN Modal -->
+    <div id="fenModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-6">
+        <div class="studio-surface w-full max-w-lg rounded-2xl p-4 sm:p-5 flex flex-col gap-3">
+            <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                <h2 class="display-font text-lg font-extrabold text-white">FEN Position</h2>
+                <button class="modal-close studio-btn p-1.5 rounded-lg hover:bg-white/10 text-slate-300" data-close="fenModal">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <textarea id="fenInput" rows="3" class="mono w-full bg-black/45 border border-white/15 rounded-xl p-3 text-xs text-white outline-none"></textarea>
+            <div class="flex items-center gap-2">
+                <button id="loadFenBtn" class="studio-btn accent-btn flex-1 py-2 rounded-xl text-xs font-extrabold">Load FEN</button>
+                <button id="copyFenBtn" class="studio-btn px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white">Copy</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Studio Settings Modal -->
+    <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-6">
+        <div class="studio-surface w-full max-w-xl max-h-[88vh] rounded-2xl p-4 sm:p-5 flex flex-col gap-4 overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                <h2 class="display-font text-lg font-extrabold text-white">Studio Settings</h2>
+                <button class="modal-close studio-btn p-1.5 rounded-lg hover:bg-white/10 text-slate-300" data-close="settingsModal">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="flex flex-col gap-3">
+                <div>
+                    <div class="text-[10px] font-bold uppercase text-slate-400 mb-1.5">Event Theme & Particles</div>
+                    <div class="grid grid-cols-5 gap-2">
+                        <button class="theme-thumb setting-thumb-btn active p-2 bg-[#111318] text-[10px] font-bold text-white" data-theme="obsidian">Dark</button>
+                        <button class="theme-thumb setting-thumb-btn p-2 bg-[#0b1622] text-[10px] font-bold text-sky-300" data-theme="christmas">Frost</button>
+                        <button class="theme-thumb setting-thumb-btn p-2 bg-[#140c0a] text-[10px] font-bold text-orange-300" data-theme="halloween">Hallow</button>
+                        <button class="theme-thumb setting-thumb-btn p-2 bg-[#1b1116] text-[10px] font-bold text-pink-300" data-theme="sakura">Sakura</button>
+                        <button class="theme-thumb setting-thumb-btn p-2 bg-[#070914] text-[10px] font-bold text-indigo-300" data-theme="midnight">Night</button>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="text-[10px] font-bold uppercase text-slate-400 mb-1.5">Board Palette</div>
+                    <div class="grid grid-cols-5 gap-2">
+                        <button class="board-thumb setting-thumb-btn active p-2 bg-[#739552] text-[10px] font-bold text-white" data-board="green">Green</button>
+                        <button class="board-thumb setting-thumb-btn p-2 bg-[#b58863] text-[10px] font-bold text-white" data-board="wood">Wood</button>
+                        <button class="board-thumb setting-thumb-btn p-2 bg-[#788a9a] text-[10px] font-bold text-white" data-board="slate">Slate</button>
+                        <button class="board-thumb setting-thumb-btn p-2 bg-[#b86f83] text-[10px] font-bold text-white" data-board="rose">Rose</button>
+                        <button class="board-thumb setting-thumb-btn p-2 bg-[#3b4252] text-[10px] font-bold text-white" data-board="night">Night</button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase text-slate-400 mb-1.5">Piece Style</div>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button class="piece-style-btn studio-btn py-1.5 rounded-lg bg-white/10 text-[10px] font-bold text-white" data-pieces="classic">Classic</button>
+                            <button class="piece-style-btn studio-btn py-1.5 rounded-lg bg-white/10 text-[10px] font-bold text-white" data-pieces="neo">Neo</button>
+                            <button class="piece-style-btn studio-btn py-1.5 rounded-lg bg-white/10 text-[10px] font-bold text-amber-300" data-pieces="royal">Royal</button>
+                            <button class="piece-style-btn studio-btn py-1.5 rounded-lg bg-white/10 text-[10px] font-bold text-sky-300" data-pieces="glass">Glass</button>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="text-[10px] font-bold uppercase text-slate-400 mb-1.5">Sound Pack</div>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button class="sound-pack-btn studio-btn py-1.5 rounded-lg bg-white/10 text-[10px] font-bold text-white" data-pack="wood">Wood</button>
+                            <button class="sound-pack-btn studio-btn py-1.5 rounded-lg bg-white/10 text-[10px] font-bold text-white" data-pack="soft">Soft</button>
+                            <button class="sound-pack-btn studio-btn py-1.5 rounded-lg bg-white/10 text-[10px] font-bold text-white" data-pack="synth">Synth</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="flex items-center justify-between bg-black/30 p-2.5 rounded-xl border border-white/10 cursor-pointer">
+                        <div>
+                            <div class="font-bold text-white text-[11px]">Theme Animations</div>
+                            <div class="text-[9px] text-slate-400">Ambient particles FX</div>
+                        </div>
+                        <input id="toggleAnimCheckbox" type="checkbox" checked class="w-4 h-4 accent-emerald-500">
+                    </label>
+                    <label class="flex items-center justify-between bg-black/30 p-2.5 rounded-xl border border-white/10 cursor-pointer">
+                        <div>
+                            <div class="font-bold text-white text-[11px]">Move Rating Badges</div>
+                            <div class="text-[9px] text-slate-400">!!, !, ★, ?, ?? on board</div>
+                        </div>
+                        <input id="toggleRatingsCheckbox" type="checkbox" checked class="w-4 h-4 accent-emerald-500">
+                    </label>
+                    <label class="flex items-center justify-between bg-black/30 p-2.5 rounded-xl border border-white/10 cursor-pointer">
+                        <div>
+                            <div class="font-bold text-white text-[11px]">Board Coordinates</div>
+                            <div class="text-[9px] text-slate-400">Show a-h & 1-8 labels</div>
+                        </div>
+                        <input id="toggleCoordsCheckbox" type="checkbox" checked class="w-4 h-4 accent-emerald-500">
+                    </label>
+                    <label class="flex items-center justify-between bg-black/30 p-2.5 rounded-xl border border-white/10 cursor-pointer">
+                        <div>
+                            <div class="font-bold text-white text-[11px]">Legal Move Hints</div>
+                            <div class="text-[9px] text-slate-400">Dots & capture rings</div>
+                        </div>
+                        <input id="toggleLegalHintsCheckbox" type="checkbox" checked class="w-4 h-4 accent-emerald-500">
+                    </label>
+                    <label class="flex items-center justify-between bg-black/30 p-2.5 rounded-xl border border-white/10 cursor-pointer">
+                        <div>
+                            <div class="font-bold text-white text-[11px]">Last Move Highlight</div>
+                            <div class="text-[9px] text-slate-400">Tint previous squares</div>
+                        </div>
+                        <input id="toggleLastMoveCheckbox" type="checkbox" checked class="w-4 h-4 accent-emerald-500">
+                    </label>
+                    <label class="flex items-center justify-between bg-black/30 p-2.5 rounded-xl border border-white/10 cursor-pointer">
+                        <div>
+                            <div class="font-bold text-white text-[11px]">Sound Effects</div>
+                            <div class="text-[9px] text-slate-400">Web Audio move chimes</div>
+                        </div>
+                        <input id="toggleSoundCheckbox" type="checkbox" checked class="w-4 h-4 accent-emerald-500">
+                    </label>
+                </div>
+                <div>
+                    <label class="font-bold text-slate-300 uppercase text-[10px]">Bot Think Pace (Anti-Lag Yield)</label>
+                    <div class="grid grid-cols-3 gap-2 mt-1">
+                        <button class="bot-pace-btn studio-btn py-1.5 rounded-xl bg-white/10 border border-white/15 font-bold text-[11px]" data-pace="instant">Instant</button>
+                        <button class="bot-pace-btn studio-btn py-1.5 rounded-xl bg-emerald-500/25 border border-emerald-400/50 font-bold text-[11px] text-white" data-pace="human">Human</button>
+                        <button class="bot-pace-btn studio-btn py-1.5 rounded-xl bg-white/10 border border-white/15 font-bold text-[11px]" data-pace="thoughtful">Thoughtful</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Message Box -->
+    <div id="toastBox" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl studio-surface text-xs font-bold text-white opacity-0 pointer-events-none transition-opacity"></div>
+
+    <!-- Floating Drag-to-Move Ghost Piece -->
+    <div id="dragGhost"></div>
+
+    <script>
+    (function () {
+        'use strict';
+
+        // =====================================================================
+        // 1. PURE SVG CHESS PIECES (Clean 0 0 45 45 viewBox, zero clipping)
+        // =====================================================================
+        const SVG_PIECES = {
+            wK: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#111" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 11.63V6M20 8h5"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" fill="#fff"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z" fill="#fff"/><path d="M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0"/></g></svg>`,
+            wQ: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="#fff" stroke="#111" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2"/><circle cx="22.5" cy="7.5" r="2"/><circle cx="39" cy="12" r="2"/><circle cx="14" cy="8.5" r="2"/><circle cx="31" cy="9" r="2"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-14V25L7 14l2 12z"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/><path d="M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0" fill="none" stroke="#111" stroke-width="1.3"/></g></svg>`,
+            wR: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="#fff" stroke="#111" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5"/><path d="M34 14l-3 3H14l-3-3M31 17v12.5H14V17M31 29.5l1.5 2.5h-20l1.5-2.5"/></g></svg>`,
+            wB: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#111" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g fill="#fff"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.354.49-2.323.47-3-.5 1.354-1.94 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><circle cx="22.5" cy="8" r="2.5"/></g><path d="M17.5 26h10M15 30h15m-7.5-14.5v5M20 18h5"/></g></svg>`,
+            wN: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#111" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21" fill="#fff"/><path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.042-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4.003 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.994-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.992 2.5-3c1 0 1 3 1 3" fill="#fff"/><circle cx="15" cy="15.5" r="1.15" fill="#111" stroke="none"/></g></svg>`,
+            wP: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/></svg>`,
+            bK: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22.5 11.63V6M20 8h5"/><path d="M22.5 25s4.5-7.5 3-10.5c0 0-1-2.5-3-2.5s-3 2.5-3 2.5c-1.5 3 3 10.5 3 10.5" fill="#18181b"/><path d="M11.5 37c5.5 3.5 15.5 3.5 21 0v-7s9-4.5 6-10.5c-4-6.5-13.5-3.5-16 4V27v-3.5c-3.5-7.5-13-10.5-16-4-3 6 5 10 5 10V37z" fill="#18181b"/><path d="M11.5 30c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0m-21 3.5c5.5-3 15.5-3 21 0" stroke="#e4e4e7"/></g></svg>`,
+            bQ: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="#18181b" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2"/><circle cx="22.5" cy="7.5" r="2"/><circle cx="39" cy="12" r="2"/><circle cx="14" cy="8.5" r="2"/><circle cx="31" cy="9" r="2"/><path d="M9 26c8.5-1.5 21-1.5 27 0l2-12-7 11V11l-5.5 13.5-3-15-3 15-5.5-14V25L7 14l2 12z"/><path d="M9 26c0 2 1.5 2 2.5 4 1 1.5 1 1 .5 3.5-1.5 1-1.5 2.5-1.5 2.5-1.5 1.5.5 2.5.5 2.5 6.5 1 16.5 1 23 0 0 0 1.5-1 0-2.5 0 0 .5-1.5-1-2.5-.5-2.5-.5-2 .5-3.5 1-2 2.5-2 2.5-4-8.5-1.5-18.5-1.5-27 0z"/><path d="M11.5 30c3.5-1 18.5-1 22 0M12 33.5c6-1 15-1 21 0" fill="none" stroke="#e4e4e7"/></g></svg>`,
+            bR: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="#18181b" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 39h27v-3H9v3zM12 36v-4h21v4H12zM11 14V9h4v2h5V9h5v2h5V9h4v5"/><path d="M34 14l-3 3H14l-3-3M31 17v12.5H14V17M31 29.5l1.5 2.5h-20l1.5-2.5"/><path d="M12 35.5h21M13 31.5h19M14 29.5h17M14 16.5h17" stroke="#e4e4e7" stroke-width="1"/></g></svg>`,
+            bB: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><g fill="#18181b"><path d="M9 36c3.39-.97 10.11.43 13.5-2 3.39 2.43 10.11 1.03 13.5 2 0 0 1.65.54 3 2-.68.97-1.65.99-3 .5-3.39-.97-10.11.46-13.5-1-3.39 1.46-10.11.03-13.5 1-1.354.49-2.323.47-3-.5 1.354-1.94 3-2 3-2z"/><path d="M15 32c2.5 2.5 12.5 2.5 15 0 .5-1.5 0-2 0-2 0-2.5-2.5-4-2.5-4 5.5-1.5 6-11.5-5-15.5-11 4-10.5 14-5 15.5 0 0-2.5 1.5-2.5 4 0 0-.5.5 0 2z"/><circle cx="22.5" cy="8" r="2.5"/></g><path d="M17.5 26h10M15 30h15m-7.5-14.5v5M20 18h5" stroke="#e4e4e7"/></g></svg>`,
+            bN: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10c10.5 1 16.5 8 16 29H15c0-9 10-6.5 8-21" fill="#18181b"/><path d="M24 18c.38 2.91-5.55 7.37-8 9-3 2-2.82 4.34-5 4-1.042-.94 1.41-3.04 0-3-1 0 .19 1.23-1 2-1 0-4.003 1-4-4 0-2 6-12 6-12s1.89-1.9 2-3.5c-.73-.994-.5-2-.5-3 1-1 3 2.5 3 2.5h2s.78-1.992 2.5-3c1 0 1 3 1 3" fill="#18181b"/><circle cx="15" cy="15.5" r="1.15" fill="#f4f4f5" stroke="none"/></g></svg>`,
+            bP: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><path d="M22.5 9c-2.21 0-4 1.79-4 4 0 .89.29 1.71.78 2.38C17.33 16.5 16 18.59 16 21c0 2.03.94 3.84 2.41 5.03-3 1.06-7.41 5.55-7.41 13.47h23c0-7.92-4.41-12.41-7.41-13.47 1.47-1.19 2.41-3 2.41-5.03 0-2.41-1.33-4.5-3.28-5.62.49-.67.78-1.49.78-2.38 0-2.21-1.79-4-4-4z" fill="#18181b" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/></svg>`
+        };
+
+        // True Geometric Minimalist Neo Piece Set (Metro / Alpha inspired)
+        const NEO_SVG_PIECES = {
+            wK: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="#f8fafc" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"><path d="M22.5 5v8M18.5 9h8"/><rect x="13" y="34" width="19" height="5" rx="2"/><path d="M12 34L10 18l8 5 4.5-9 4.5 9 8-5-2 16z"/></g></svg>`,
+            wQ: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="#f8fafc" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"><rect x="12" y="34" width="21" height="5" rx="2"/><path d="M10 34L6 15l9 8 7.5-13L30 23l9-8-4 19z"/><circle cx="6" cy="13" r="2.2"/><circle cx="22.5" cy="8.5" r="2.2"/><circle cx="39" cy="13" r="2.2"/></g></svg>`,
+            wR: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="#f8fafc" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"><rect x="11" y="34" width="23" height="5" rx="2"/><rect x="14" y="18" width="17" height="16"/><path d="M11 10h5v4h4v-4h5v4h4v-4h5v8H11z"/></g></svg>`,
+            wB: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="#f8fafc" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"><rect x="12" y="34" width="21" height="5" rx="2"/><path d="M14 34c-2-8 2-18 8.5-23 6.5 5 10.5 15 8.5 23z"/><circle cx="22.5" cy="8" r="2.5"/><path d="M22.5 17v7M19 20.5h7" stroke="#0f172a" stroke-width="2"/></g></svg>`,
+            wN: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="#f8fafc" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"><rect x="12" y="34" width="21" height="5" rx="2"/><path d="M14 34l3-13-7-2 5-10 8-1 9 7-1 19z"/><circle cx="17" cy="13.5" r="1.4" fill="#0f172a" stroke="none"/></g></svg>`,
+            wP: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="#f8fafc" stroke="#0f172a" stroke-width="2.2" stroke-linejoin="round"><rect x="13" y="34" width="19" height="5" rx="2"/><path d="M16 34l3.5-13h6L29 34z"/><circle cx="22.5" cy="14" r="5.5"/></g></svg>`,
+            bK: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="#18181b" stroke="#09090b" stroke-width="2" stroke-linejoin="round"><path d="M22.5 5v8M18.5 9h8" stroke="#f8fafc" stroke-width="2.4"/><rect x="13" y="34" width="19" height="5" rx="2"/><path d="M12 34L10 18l8 5 4.5-9 4.5 9 8-5-2 16z"/><path d="M14 30h17" stroke="#e4e4e7" stroke-width="1.6"/></g></svg>`,
+            bQ: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="#18181b" stroke="#09090b" stroke-width="2" stroke-linejoin="round"><rect x="12" y="34" width="21" height="5" rx="2"/><path d="M10 34L6 15l9 8 7.5-13L30 23l9-8-4 19z"/><circle cx="6" cy="13" r="2.2"/><circle cx="22.5" cy="8.5" r="2.2"/><circle cx="39" cy="13" r="2.2"/><path d="M12 30h21" stroke="#e4e4e7" stroke-width="1.6"/></g></svg>`,
+            bR: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="#18181b" stroke="#09090b" stroke-width="2" stroke-linejoin="round"><rect x="11" y="34" width="23" height="5" rx="2"/><rect x="14" y="18" width="17" height="16"/><path d="M11 10h5v4h4v-4h5v4h4v-4h5v8H11z"/><path d="M14 30h17" stroke="#e4e4e7" stroke-width="1.6"/></g></svg>`,
+            bB: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="#18181b" stroke="#09090b" stroke-width="2" stroke-linejoin="round"><rect x="12" y="34" width="21" height="5" rx="2"/><path d="M14 34c-2-8 2-18 8.5-23 6.5 5 10.5 15 8.5 23z"/><circle cx="22.5" cy="8" r="2.5"/><path d="M22.5 17v7M19 20.5h7" stroke="#e4e4e7" stroke-width="2"/></g></svg>`,
+            bN: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="#18181b" stroke="#09090b" stroke-width="2" stroke-linejoin="round"><rect x="12" y="34" width="21" height="5" rx="2"/><path d="M14 34l3-13-7-2 5-10 8-1 9 7-1 19z"/><circle cx="17" cy="13.5" r="1.4" fill="#f8fafc" stroke="none"/></g></svg>`,
+            bP: `<svg viewBox="0 0 45 45" xmlns="http://www.w3.org/2000/svg"><g fill="#18181b" stroke="#09090b" stroke-width="2" stroke-linejoin="round"><rect x="13" y="34" width="19" height="5" rx="2"/><path d="M16 34l3.5-13h6L29 34z"/><circle cx="22.5" cy="14" r="5.5"/></g></svg>`
+        };
+
+        function getPieceSvg(key) {
+            return document.body.dataset.pieces === 'neo' ? (NEO_SVG_PIECES[key] || SVG_PIECES[key]) : SVG_PIECES[key];
+        }
+
+        // =====================================================================
+        // 2. VISUAL PERSONAS (Legends & Modern Stars) + PUZZLES DATA
+        // =====================================================================
+        const PERSONA_PHOTO_FOLDER = 'Chess Players Thumbnails';
+        function makePortraitSvg(bg1, bg2, initials, accent) {
+            return `<svg viewBox="0 0 160 120" class="w-full h-full block">
+                <defs><linearGradient id="g_${initials}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${bg1}"/><stop offset="100%" stop-color="${bg2}"/></linearGradient></defs>
+                <rect width="160" height="120" fill="url(#g_${initials})"/>
+                <circle cx="80" cy="48" r="24" fill="rgba(255,255,255,0.16)" stroke="${accent}" stroke-width="2.5"/>
+                <path d="M38 118c4-24 22-38 42-38s38 14 42 38" fill="rgba(255,255,255,0.14)" stroke="${accent}" stroke-width="2"/>
+                <text x="80" y="55" text-anchor="middle" fill="#fff" font-size="18" font-weight="900" font-family="Inter, sans-serif">${initials}</text>
+            </svg>`;
+        }
+
+        function renderPersonaMedia(p) {
+            const fallback = makePortraitSvg(p.bg1, p.bg2, p.init, p.accent);
+            if (!p.img) return fallback;
+            const src = `${PERSONA_PHOTO_FOLDER}/${encodeURIComponent(p.img)}`;
+            return `<div class="relative w-full h-full">${fallback}<img src="${src}" alt="${p.name}" loading="lazy" class="absolute inset-0 w-full h-full object-cover object-top" onerror="this.style.display='none'"></div>`;
+        }
+
+        const PERSONAS = [
+            { id: 'magnus', img: 'MagnusCarlsen24.jpg', name: 'Magnus Carlsen', elo: 2882, style: 'Universal Grinder', desc: 'Squeezes dry positions & excels in endgames.', depth: 3, risk: 0.05, bg1: '#0f2027', bg2: '#2c5364', init: 'MC', accent: '#38bdf8' },
+            { id: 'hikaru', img: 'Hikaru_Nakaruma.jpg', name: 'Hikaru Nakamura', elo: 2802, style: 'Blitz Prodigy', desc: 'Ultra-sharp tactics and relentless clock pressure.', depth: 3, risk: 0.14, bg1: '#3a1c71', bg2: '#d76d77', init: 'HN', accent: '#fbbf24' },
+            { id: 'levy', img: 'Levy_Rozman_at_Collision_2024_(cropped).jpg', name: 'Levy Rozman', elo: 2340, style: 'GothamChess', desc: 'Danger levels, tactical traps & energetic play.', depth: 2, risk: 0.28, bg1: '#141e30', bg2: '#243b55', init: 'LR', accent: '#34d399' },
+            { id: 'kasparov', img: 'Garry_Kasparov.jpg', name: 'Garry Kasparov', elo: 2851, style: 'Dynamic Attacker', desc: 'Explosive initiative and fearless central breaks.', depth: 3, risk: 0.18, bg1: '#42275a', bg2: '#734b6d', init: 'GK', accent: '#f472b6' },
+            { id: 'fischer', img: 'Bobby_Fischer.jpg', name: 'Bobby Fischer', elo: 2785, style: 'Precise Tactician', desc: 'Crystal-clear calculation and pure ambition.', depth: 3, risk: 0.10, bg1: '#1f1c2c', bg2: '#4b4376', init: 'BF', accent: '#a78bfa' },
+            { id: 'tal', img: 'Mikhail_Tal_1962.jpg', name: 'Mikhail Tal', elo: 2705, style: 'Magician from Riga', desc: 'Wild piece sacrifices into a deep dark forest.', depth: 2, risk: 0.42, bg1: '#4b1248', bg2: '#9a3412', init: 'MT', accent: '#fb923c' },
+            { id: 'karpov', img: 'Anatoly_Karpov_2017_april.jpg', name: 'Anatoly Karpov', elo: 2780, style: 'Boa Constrictor', desc: 'Prophylaxis, positional squeezing & control.', depth: 3, risk: 0.04, bg1: '#134e5e', bg2: '#2a5248', init: 'AK', accent: '#6ee7b7' },
+            { id: 'judit', img: 'Judit_Polgár_2013.jpg', name: 'Judit Polgár', elo: 2735, style: 'King Hunter', desc: 'Fearless attacking genius against every legend.', depth: 2, risk: 0.24, bg1: '#5c258d', bg2: '#4389a2', init: 'JP', accent: '#67e8f9' },
+            { id: 'engine', img: 'Stockfish_Engine_Icon.jpg', name: 'Pure Engine', elo: 3200, style: 'Zero Emotion', desc: 'Plays the mathematically strongest move.', depth: 3, risk: 0.0, bg1: '#09090b', bg2: '#27272a', init: 'AI', accent: '#e4e4e7' },
+            { id: 'club', name: 'Club Human', elo: 1250, style: 'Casual Friendly', desc: 'Balanced mistakes for relaxing practice games.', depth: 1, risk: 0.45, bg1: '#1e293b', bg2: '#334155', init: 'CH', accent: '#94a3b8' }
+        ];
+
+        const PUZZLES = [
+            { id: 'p1', title: 'Back-Rank Strike', diff: 'Beginner', elo: 950, motif: 'Mate in 1', fen: '6k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1' },
+            { id: 'p2', title: 'Royal Knight Fork', diff: 'Beginner', elo: 1100, motif: 'Fork', fen: 'r1bqk2r/pppp1ppp/2n2n2/2b1N3/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq - 0 1' },
+            { id: 'p3', title: 'Greek Gift Setup', diff: 'Intermediate', elo: 1550, motif: 'Sacrifice', fen: 'r1bq1rk1/pppn1ppp/4p3/3pP3/1b1P4/2NB1N2/PPP2PPP/R1BQK2R w KQ - 0 1' },
+            { id: 'p4', title: 'Smothered Idea', diff: 'Intermediate', elo: 1700, motif: 'Tactic', fen: 'r1b2rk1/ppp2Npp/8/3q4/8/8/PPP2PPP/R2Q1RK1 w - - 0 1' },
+            { id: 'p5', title: 'Endgame Zugzwang', diff: 'Master', elo: 2100, motif: 'Endgame', fen: '8/8/4k3/8/4PK2/8/8/8 w - - 0 1' },
+            { id: 'p6', title: 'Deflection Trap', diff: 'Master', elo: 2250, motif: 'Deflection', fen: '3r2k1/5ppp/8/3Q4/8/8/5PPP/4R1K1 w - - 0 1' }
+        ];
+
+        // =====================================================================
+        // 3. STATE, AUDIO & TELEMETRY
+        // =====================================================================
+        const ARROW_COLORS = ['#34d399', '#f87171', '#60a5fa', '#fbbf24'];
+        let arrowColorIdx = 0;
+        let drawMode = false;
+        let arrows = [];
+        let arrowDragStart = null;
+
+        let activePersona = PERSONAS[0];
+        let playerColor = 'w';
+        let sideSelection = 'w';
+        let gameMode = 'standard';
+        let flipped = false;
+        let board = [];
+        let turn = 'w';
+        let castlingRights = { wK: true, wQ: true, bK: true, bQ: true };
+        let enPassantSq = null;
+        let checksCount = { w: 0, b: 0 };
+        let halfMoveClock = 0;
+        let positionCounts = {};
+        let dragState = null;
+        let history = [];
+        let evalHistory = [0];
+        let selectedSq = null;
+        let legalMovesCache = [];
+        let lastMove = null;
+        let gameOver = false;
+        let isPaused = false;
+        let animEnabled = true;
+        let soundEnabled = true;
+        let soundPack = 'wood';
+        let showRatings = true;
+        let showCoords = true;
+        let showLegalHints = true;
+        let showLastMove = true;
+        let botPace = 'human'; // 'instant' | 'human' | 'thoughtful'
+        let premoveQueue = [];
+        let replayIndex = -1; // -1 means live board
+        let replayTimer = null;
+        let baseMins = 0;
+        let incSecs = 0;
+        let clocks = { w: 0, b: 0 };
+        let clockTimer = null;
+        let botTimer = null;
+
+        const CUSTOM_PERSONAS_KEY = 'gm_studio_custom_personas_v6';
+        const MOVE_RATINGS = {
+            brilliant:  { label: 'Brilliant',  symbol: '!!', color: '#1baca6' },
+            great:      { label: 'Great',      symbol: '!',  color: '#5c8bb0' },
+            best:       { label: 'Best',       symbol: '★',  color: '#96bc4b' },
+            excellent:  { label: 'Excellent',  symbol: '✓',  color: '#96bc4b' },
+            good:       { label: 'Good',       symbol: '•',  color: '#95b776' },
+            inaccuracy: { label: 'Inaccuracy', symbol: '?!', color: '#f7c045' },
+            mistake:    { label: 'Mistake',    symbol: '?',  color: '#e58f2a' },
+            blunder:    { label: 'Blunder',    symbol: '??', color: '#ca3431' }
+        };
+
+        let audioCtx = null;
+        function playTone(freq = 520, dur = 0.08) {
+            if (!soundEnabled) return;
+            try {
+                if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = soundPack === 'synth' ? 'triangle' : 'sine';
+                osc.frequency.setValueAtTime(soundPack === 'soft' ? freq * 0.85 : freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + dur);
+            } catch (_) {}
+        }
+
+        function getAllPersonas() {
+            let saved = [];
+            try {
+                saved = JSON.parse(localStorage.getItem(CUSTOM_PERSONAS_KEY) || '[]');
+            } catch (_) {}
+            return [...PERSONAS, ...saved];
+        }
+
+        function classifyMoveRating(deltaCpForMover, isCapture, moveCount, hangLossCp = 0, capturedValCp = 0, isRealSacrifice = false) {
+            if (moveCount <= 2) return MOVE_RATINGS.good;
+            // Hanging high-value pieces (e.g. Queen to a Pawn) is always a severe error
+            if (!isRealSacrifice) {
+                if (hangLossCp >= 500) return MOVE_RATINGS.blunder;
+                if (hangLossCp >= 260) return MOVE_RATINGS.mistake;
+                if (hangLossCp >= 130) return MOVE_RATINGS.inaccuracy;
+            }
+
+            // True Brilliant (!!): after opening (move 4+), real piece sacrifice that improves/maintains a winning position
+            if (moveCount >= 6 && isRealSacrifice && deltaCpForMover >= -10) return MOVE_RATINGS.brilliant;
+            if (deltaCpForMover >= 140 && !isCapture) return MOVE_RATINGS.great;
+            if (deltaCpForMover >= 180 && isCapture && capturedValCp < 500) return MOVE_RATINGS.great;
+            if (deltaCpForMover >= -15) return MOVE_RATINGS.best;
+            if (deltaCpForMover >= -45) return MOVE_RATINGS.excellent;
+            if (deltaCpForMover >= -90) return MOVE_RATINGS.good;
+            if (deltaCpForMover >= -160) return MOVE_RATINGS.inaccuracy;
+            if (deltaCpForMover >= -280) return MOVE_RATINGS.mistake;
+            return MOVE_RATINGS.blunder;
+        }
+
+        function computeImmediateHangLoss(nextBoard, mover, dest) {
+            const opp = mover === 'w' ? 'b' : 'w';
+            const movedPiece = nextBoard[dest.r]?.[dest.c];
+            if (!movedPiece) return 0;
+            if (!isAttacked(dest.r, dest.c, opp, nextBoard)) return 0;
+            const oppReplies = getLegalMoves(opp, nextBoard);
+            let maxRecaptureVal = 0;
+            for (const rm of oppReplies) {
+                if (rm.to.r === dest.r && rm.to.c === dest.c) {
+                    const afterReply = applyMoveRaw(nextBoard, rm);
+                    const deltaOpp = opp === 'w' ? (evalBoard(afterReply) - evalBoard(nextBoard)) : (evalBoard(nextBoard) - evalBoard(afterReply));
+                    const loss = Math.max(VALS[movedPiece.type] || 0, deltaOpp);
+                    if (loss > maxRecaptureVal) maxRecaptureVal = loss;
+                }
+            }
+            return maxRecaptureVal;
+        }
+
+        function showToast(msg) {
+            const box = document.getElementById('toastBox');
+            box.textContent = msg;
+            box.style.opacity = '1';
+            clearTimeout(box._t);
+            box._t = setTimeout(() => { box.style.opacity = '0'; }, 2400);
+        }
+
+        function logMsg(tag, text) {
+            const list = document.getElementById('logsList');
+            if (!list) return;
+            const time = new Date().toLocaleTimeString([], { hour12: false, minute: '2-digit', second: '2-digit' });
+            const div = document.createElement('div');
+            div.className = 'p-1.5 rounded-lg bg-black/25 border border-white/5 text-slate-300';
+            div.innerHTML = `<span class="text-slate-500">${time}</span> <span class="text-cyan-400 font-bold">[${tag}]</span> ${text}`;
+            list.prepend(div);
+        }
+
+        // =====================================================================
+        // 4. CHESS ENGINE LOGIC (LEGAL MOVES, EVAL, ALPHA-BETA)
+        // =====================================================================
+        const VALS = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+        const inB = (r, c) => r >= 0 && r < 8 && c >= 0 && c < 8;
+        const cloneB = b => b.map(r => r.map(c => c ? { ...c } : null));
+        const coordAlg = (r, c) => String.fromCharCode(97 + c) + (8 - r);
+
+        function parseFEN(fen) {
+            const parts = fen.trim().split(/\s+/);
+            const rows = parts[0].split('/');
+            const nb = Array.from({ length: 8 }, () => Array(8).fill(null));
+            for (let r = 0; r < 8; r++) {
+                let c = 0;
+                for (const ch of rows[r]) {
+                    if (/\d/.test(ch)) c += Number(ch);
+                    else if (c < 8) {
+                        nb[r][c++] = { color: ch === ch.toUpperCase() ? 'w' : 'b', type: ch.toLowerCase() };
+                    }
+                }
+            }
+            return { board: nb, turn: parts[1] === 'b' ? 'b' : 'w' };
+        }
+
+        function toFEN(b, t) {
+            return b.map(row => {
+                let e = 0, s = '';
+                for (const p of row) {
+                    if (!p) e++;
+                    else { if (e) { s += e; e = 0; } s += p.color === 'w' ? p.type.toUpperCase() : p.type; }
+                }
+                return s + (e || '');
+            }).join('/') + ` ${t} KQkq - 0 1`;
+        }
+
+        function isAttacked(r, c, by, b) {
+            const pDir = by === 'w' ? 1 : -1;
+            for (const dc of [-1, 1]) {
+                const pr = r + pDir, pc = c + dc;
+                if (inB(pr, pc) && b[pr][pc]?.color === by && b[pr][pc]?.type === 'p') return true;
+            }
+            for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
+                const nr = r + dr, nc = c + dc;
+                if (inB(nr, nc) && b[nr][nc]?.color === by && b[nr][nc]?.type === 'n') return true;
+            }
+            for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+                if (!dr && !dc) continue;
+                const kr = r + dr, kc = c + dc;
+                if (inB(kr, kc) && b[kr][kc]?.color === by && b[kr][kc]?.type === 'k') return true;
+            }
+            for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
+                let nr = r + dr, nc = c + dc;
+                while (inB(nr, nc)) {
+                    const p = b[nr][nc];
+                    if (p) { if (p.color === by && (p.type === 'r' || p.type === 'q')) return true; break; }
+                    nr += dr; nc += dc;
+                }
+            }
+            for (const [dr, dc] of [[-1,-1],[-1,1],[1,-1],[1,1]]) {
+                let nr = r + dr, nc = c + dc;
+                while (inB(nr, nc)) {
+                    const p = b[nr][nc];
+                    if (p) { if (p.color === by && (p.type === 'b' || p.type === 'q')) return true; break; }
+                    nr += dr; nc += dc;
+                }
+            }
+            return false;
+        }
+
+        function inCheck(color, b) {
+            for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+                if (b[r][c]?.color === color && b[r][c]?.type === 'k') return isAttacked(r, c, color === 'w' ? 'b' : 'w', b);
+            }
+            return false;
+        }
+
+        function applyMoveRaw(b, m) {
+            const nb = cloneB(b);
+            nb[m.from.r][m.from.c] = null;
+            if (m.enPassant) {
+                nb[m.from.r][m.to.c] = null;
+            }
+            if (m.castle) {
+                const rr = m.from.r;
+                if (m.castle === 'K') { nb[rr][5] = nb[rr][7]; nb[rr][7] = null; }
+                else if (m.castle === 'Q') { nb[rr][3] = nb[rr][0]; nb[rr][0] = null; }
+            }
+            nb[m.to.r][m.to.c] = m.promo ? { color: m.piece.color, type: m.promo } : { ...m.piece };
+            return nb;
+        }
+
+        function getLegalMoves(color, b, rights = castlingRights, ep = enPassantSq) {
+            const opp = color === 'w' ? 'b' : 'w';
+            const pseudo = [];
+            for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+                const p = b[r][c];
+                if (!p || p.color !== color) continue;
+                if (p.type === 'p') {
+                    const dir = color === 'w' ? -1 : 1, start = color === 'w' ? 6 : 1, pr = color === 'w' ? 0 : 7;
+                    if (inB(r + dir, c) && !b[r + dir][c]) {
+                        pseudo.push({ from: {r,c}, to: {r:r+dir,c}, piece: p, promo: r+dir===pr ? 'q' : null });
+                        if (r === start && !b[r + dir*2][c]) pseudo.push({ from: {r,c}, to: {r:r+dir*2,c}, piece: p, doublePush: true });
+                    }
+                    for (const dc of [-1, 1]) {
+                        if (inB(r+dir, c+dc) && b[r+dir][c+dc]?.color === opp) {
+                            pseudo.push({ from: {r,c}, to: {r:r+dir,c:c+dc}, piece: p, captured: b[r+dir][c+dc], promo: r+dir===pr ? 'q' : null });
+                        } else if (ep && r + dir === ep.r && c + dc === ep.c && b[r][c+dc]?.color === opp && b[r][c+dc]?.type === 'p') {
+                            pseudo.push({ from: {r,c}, to: {r:r+dir,c:c+dc}, piece: p, captured: b[r][c+dc], enPassant: true });
+                        }
+                    }
+                } else if (p.type === 'n') {
+                    for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
+                        const nr = r+dr, nc = c+dc;
+                        if (inB(nr, nc) && b[nr][nc]?.color !== color) pseudo.push({ from:{r,c}, to:{r:nr,c:nc}, piece:p, captured:b[nr][nc] });
+                    }
+                } else if (p.type === 'k') {
+                    for (let dr=-1; dr<=1; dr++) for (let dc=-1; dc<=1; dc++) {
+                        if (!dr && !dc) continue;
+                        const nr = r+dr, nc = c+dc;
+                        if (inB(nr, nc) && b[nr][nc]?.color !== color) pseudo.push({ from:{r,c}, to:{r:nr,c:nc}, piece:p, captured:b[nr][nc] });
+                    }
+                    // Official Castling (Kingside & Queenside)
+                    const hr = color === 'w' ? 7 : 0;
+                    if (r === hr && c === 4 && !isAttacked(hr, 4, opp, b)) {
+                        const canK = color === 'w' ? rights?.wK : rights?.bK;
+                        const canQ = color === 'w' ? rights?.wQ : rights?.bQ;
+                        if (canK && !b[hr][5] && !b[hr][6] && b[hr][7]?.type === 'r' && b[hr][7]?.color === color && !isAttacked(hr, 5, opp, b) && !isAttacked(hr, 6, opp, b)) {
+                            pseudo.push({ from:{r:hr,c:4}, to:{r:hr,c:6}, piece:p, castle:'K' });
+                        }
+                        if (canQ && !b[hr][3] && !b[hr][2] && !b[hr][1] && b[hr][0]?.type === 'r' && b[hr][0]?.color === color && !isAttacked(hr, 3, opp, b) && !isAttacked(hr, 2, opp, b)) {
+                            pseudo.push({ from:{r:hr,c:4}, to:{r:hr,c:2}, piece:p, castle:'Q' });
+                        }
+                    }
+                } else {
+                    const dirs = p.type === 'r' ? [[-1,0],[1,0],[0,-1],[0,1]] : p.type === 'b' ? [[-1,-1],[-1,1],[1,-1],[1,1]] : [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
+                    for (const [dr, dc] of dirs) {
+                        let nr = r+dr, nc = c+dc;
+                        while (inB(nr, nc)) {
+                            const t = b[nr][nc];
+                            if (!t) pseudo.push({ from:{r,c}, to:{r:nr,c:nc}, piece:p });
+                            else { if (t.color === opp) pseudo.push({ from:{r,c}, to:{r:nr,c:nc}, piece:p, captured:t }); break; }
+                            nr += dr; nc += dc;
+                        }
+                    }
+                }
+            }
+            return pseudo.filter(m => !inCheck(color, applyMoveRaw(b, m)));
+        }
+
+        function evalBoard(b) {
+            let s = 0;
+            for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+                const p = b[r][c];
+                if (!p) continue;
+                const center = (3.5 - Math.abs(r - 3.5)) + (3.5 - Math.abs(c - 3.5));
+                const v = VALS[p.type] + (p.type !== 'k' ? center * 4 : 0);
+                s += p.color === 'w' ? v : -v;
+            }
+            return s;
+        }
+
+        let searchNodes = 0;
+        function alphabeta(b, depth, alpha, beta, max) {
+            searchNodes++;
+            if (depth === 0) return evalBoard(b);
+            const col = max ? 'w' : 'b';
+            const moves = getLegalMoves(col, b);
+            if (!moves.length) return inCheck(col, b) ? (max ? -90000 : 90000) : 0;
+            if (max) {
+                let best = -999999;
+                for (const m of moves) {
+                    best = Math.max(best, alphabeta(applyMoveRaw(b, m), depth - 1, alpha, beta, false));
+                    alpha = Math.max(alpha, best);
+                    if (beta <= alpha) break;
+                }
+                return best;
+            } else {
+                let best = 999999;
+                for (const m of moves) {
+                    best = Math.min(best, alphabeta(applyMoveRaw(b, m), depth - 1, alpha, beta, true));
+                    beta = Math.min(beta, best);
+                    if (beta <= alpha) break;
+                }
+                return best;
+            }
+        }
+
+        function findBestMove(color, depth, risk = 0) {
+            searchNodes = 0;
+            const moves = getLegalMoves(color, board);
+            if (!moves.length) return null;
+            const max = color === 'w';
+            const scored = moves.map(m => ({
+                move: m,
+                score: alphabeta(applyMoveRaw(board, m), Math.max(1, depth - 1), -999999, 999999, !max) + (Math.random() - 0.5) * (risk * 140)
+            }));
+            scored.sort((a, b) => max ? b.score - a.score : a.score - b.score);
+            document.getElementById('telDepth').textContent = depth;
+            document.getElementById('telNodes').textContent = searchNodes;
+            return scored[0];
+        }
+
+        // =====================================================================
+        // 5. GAMEPLAY, RENDERING & DRAWERS
+        // =====================================================================
+        function startNewGame(customFen = null) {
+            if (!customFen && sideSelection === 'random') {
+                playerColor = Math.random() < 0.5 ? 'w' : 'b';
+                flipped = playerColor === 'b';
+            }
+            document.getElementById('bottomName').textContent = `Player (${playerColor === 'w' ? 'White' : 'Black'})`;
+            let initFen = customFen || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+            if (!customFen && gameMode === 'chess960') {
+                const back = ['r','n','b','q','k','b','n','r'].sort(() => Math.random() - 0.5).join('');
+                initFen = `${back}/pppppppp/8/8/8/8/PPPPPPPP/${back.toUpperCase()} w - - 0 1`;
+            } else if (!customFen && gameMode === 'horde') {
+                initFen = 'rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPPPPPP w kq - 0 1';
+            }
+            const parsed = parseFEN(initFen);
+            board = parsed.board;
+            turn = parsed.turn;
+            castlingRights = (!customFen && gameMode === 'standard' || gameMode === 'koth' || gameMode === 'threecheck')
+                ? { wK: true, wQ: true, bK: true, bQ: true }
+                : { wK: false, wQ: false, bK: false, bQ: false };
+            enPassantSq = null;
+            checksCount = { w: 0, b: 0 };
+            halfMoveClock = 0;
+            positionCounts = {};
+            const startKey = toFEN(board, turn).split(' ')[0] + ' ' + turn;
+            positionCounts[startKey] = 1;
+            history = [];
+            evalHistory = [evalBoard(board)];
+            lastMove = null;
+            selectedSq = null;
+            arrows = [];
+            premoveQueue = [];
+            stopReplay(true);
+            clearTimeout(botTimer);
+            gameOver = false;
+            isPaused = false;
+            const pauseOv = document.getElementById('pauseOverlay');
+            if (pauseOv) pauseOv.classList.remove('active');
+            const pBtn = document.getElementById('pauseBtn');
+            if (pBtn) pBtn.textContent = 'Pause';
+            clocks = { w: baseMins * 60, b: baseMins * 60 };
+            updateClockUI();
+            const headline = document.getElementById('coachRatingHeadline');
+            if (headline) { headline.textContent = 'Coach Insights'; headline.style.color = '#ffffff'; }
+            document.getElementById('coachCommentary').textContent = customFen ? 'Puzzle loaded! Find the best continuation.' : `Mode: ${gameMode.toUpperCase()} • vs ${activePersona.name} (${activePersona.elo}).`;
+            renderAll();
+            logMsg('GAME', customFen ? 'Custom position / puzzle loaded.' : `New ${gameMode} match vs ${activePersona.name} (You: ${playerColor === 'w' ? 'White' : 'Black'})`);
+            if (!customFen && turn !== playerColor) scheduleBotMove();
+        }
+
+        function formatMoveSan(m) {
+            if (m.castle === 'K') return 'O-O';
+            if (m.castle === 'Q') return 'O-O-O';
+            const piecePrefix = m.piece.type === 'p' ? '' : m.piece.type.toUpperCase();
+            const captureMark = m.captured ? (m.piece.type === 'p' ? `${coordAlg(m.from.r, m.from.c)[0]}x` : 'x') : '';
+            const dest = coordAlg(m.to.r, m.to.c);
+            const promo = m.promo ? `=${m.promo.toUpperCase()}` : '';
+            return `${piecePrefix}${captureMark}${dest}${promo}`;
+        }
+
+        function executeMove(m) {
+            const mover = turn;
+            const evalBefore = evalBoard(board);
+            const nextBoard = applyMoveRaw(board, m);
+            const evalAfter = evalBoard(nextBoard);
+            const deltaForMover = mover === 'w' ? (evalAfter - evalBefore) : (evalBefore - evalAfter);
+            const hangLossCp = computeImmediateHangLoss(nextBoard, mover, m.to);
+            const capturedValCp = m.captured ? (VALS[m.captured.type] || 0) : 0;
+            const pieceVal = VALS[m.piece.type] || 0;
+            const isRealSacrifice = pieceVal >= 320 && !m.captured && isAttacked(m.to.r, m.to.c, mover === 'w' ? 'b' : 'w', nextBoard) && hangLossCp >= 280 && evalAfter * (mover === 'w' ? 1 : -1) >= 220;
+            const rating = classifyMoveRating(deltaForMover, Boolean(m.captured), history.length + 1, hangLossCp, capturedValCp, isRealSacrifice);
+            const moveSan = formatMoveSan(m);
+            history.push({
+                board: cloneB(board),
+                turn,
+                lastMove,
+                castlingRights: { ...castlingRights },
+                enPassantSq: enPassantSq ? { ...enPassantSq } : null,
+                checksCount: { ...checksCount },
+                halfMoveClock,
+                eval: evalBefore,
+                rating,
+                san: moveSan
+            });
+
+            // 50-Move Rule Clock
+            if (m.piece.type === 'p' || m.captured) halfMoveClock = 0;
+            else halfMoveClock++;
+
+            // Update Castling Rights
+            if (m.piece.type === 'k') {
+                if (m.piece.color === 'w') { castlingRights.wK = false; castlingRights.wQ = false; }
+                else { castlingRights.bK = false; castlingRights.bQ = false; }
+            }
+            if (m.from.r === 7 && m.from.c === 0) castlingRights.wQ = false;
+            if (m.from.r === 7 && m.from.c === 7) castlingRights.wK = false;
+            if (m.from.r === 0 && m.from.c === 0) castlingRights.bQ = false;
+            if (m.from.r === 0 && m.from.c === 7) castlingRights.bK = false;
+            if (m.to.r === 7 && m.to.c === 0) castlingRights.wQ = false;
+            if (m.to.r === 7 && m.to.c === 7) castlingRights.wK = false;
+            if (m.to.r === 0 && m.to.c === 0) castlingRights.bQ = false;
+            if (m.to.r === 0 && m.to.c === 7) castlingRights.bK = false;
+
+            // Update En Passant Target Square
+            enPassantSq = m.doublePush ? { r: (m.from.r + m.to.r) / 2, c: m.from.c } : null;
+
+            board = nextBoard;
+            lastMove = { ...m, rating };
+            if (baseMins > 0) clocks[turn] += incSecs;
+            turn = turn === 'w' ? 'b' : 'w';
+            const posKey = toFEN(board, turn).split(' ')[0] + ' ' + turn;
+            positionCounts[posKey] = (positionCounts[posKey] || 0) + 1;
+            selectedSq = null;
+            arrows = [];
+            playTone(m.castle ? 640 : (m.captured ? 320 : 520), m.captured ? 0.14 : 0.08);
+            const ev = evalAfter;
+            evalHistory.push(ev);
+
+            // Update Coach Insights Card with live move rating
+            const iconEl = document.getElementById('coachRatingIcon');
+            const headEl = document.getElementById('coachRatingHeadline');
+            if (iconEl && headEl) {
+                iconEl.textContent = rating.symbol;
+                iconEl.style.background = rating.color;
+                headEl.textContent = `${rating.label} (${moveSan})`;
+                headEl.style.color = rating.color;
+            }
+            document.getElementById('coachCommentary').textContent =
+                `${mover === 'w' ? 'White' : 'Black'} played ${moveSan}${m.enPassant ? ' (en passant)' : ''}${m.castle ? ' (castle)' : ''} — rated ${rating.label} (${rating.symbol}). Eval: ${ev >= 0 ? '+' : ''}${(ev/100).toFixed(2)}.`;
+
+            renderAll();
+            logMsg('MOVE', `${moveSan} [${rating.label}] (Eval ${(ev/100).toFixed(2)})`);
+
+            // Special Mode Win Checks (King of the Hill & 3-Check)
+            if (gameMode === 'koth' && m.piece.type === 'k' && (m.to.r === 3 || m.to.r === 4) && (m.to.c === 3 || m.to.c === 4)) {
+                gameOver = true;
+                const msg = `King of the Hill! ${mover === 'w' ? 'White' : 'Black'} wins!`;
+                document.getElementById('turnStatus').textContent = msg;
+                showToast(msg);
+                return;
+            }
+            if (gameMode === 'threecheck' && inCheck(turn, board)) {
+                checksCount[mover]++;
+                if (checksCount[mover] >= 3) {
+                    gameOver = true;
+                    const msg = `3-Check! ${mover === 'w' ? 'White' : 'Black'} wins!`;
+                    document.getElementById('turnStatus').textContent = msg;
+                    showToast(msg);
+                    return;
+                }
+            }
+
+            const nextMoves = getLegalMoves(turn, board);
+            if (!nextMoves.length) {
+                gameOver = true;
+                const msg = inCheck(turn, board) ? `Checkmate! ${turn === 'w' ? 'Black' : 'White'} wins!` : 'Stalemate! Draw.';
+                document.getElementById('turnStatus').textContent = msg;
+                showToast(msg);
+                return;
+            }
+            if (positionCounts[posKey] >= 3) {
+                gameOver = true;
+                const msg = 'Draw by Threefold Repetition!';
+                document.getElementById('turnStatus').textContent = msg;
+                showToast(msg);
+                logMsg('RULE', msg);
+                return;
+            }
+            if (halfMoveClock >= 100) {
+                gameOver = true;
+                const msg = 'Draw by 50-Move Rule!';
+                document.getElementById('turnStatus').textContent = msg;
+                showToast(msg);
+                logMsg('RULE', msg);
+                return;
+            }
+            if (turn !== playerColor) {
+                scheduleBotMove();
+            } else if (premoveQueue.length > 0) {
+                const prem = premoveQueue.shift();
+                const legalPrem = getLegalMoves(playerColor, board).find(
+                    lm => lm.from.r === prem.from.r && lm.from.c === prem.from.c && lm.to.r === prem.to.r && lm.to.c === prem.to.c
+                );
+                if (legalPrem) {
+                    setTimeout(() => executeMove(legalPrem), 60);
+                } else {
+                    premoveQueue = [];
+                    renderAll();
+                    showToast('Premove cancelled (illegal in new position)');
+                }
+            }
+        }
+
+        function getBotDelayMs() {
+            if (botPace === 'instant') return 80;
+            if (botPace === 'thoughtful') return 900 + Math.random() * 500;
+            return 360 + Math.random() * 240;
+        }
+
+        function scheduleBotMove() {
+            clearTimeout(botTimer);
+            botTimer = setTimeout(() => {
+                if (gameOver || isPaused || turn === playerColor || replayIndex !== -1) return;
+                const res = findBestMove(turn, activePersona.depth, activePersona.risk);
+                if (res && res.move) executeMove(res.move);
+            }, getBotDelayMs());
+        }
+
+        function runBotMove() {
+            if (gameOver || turn === playerColor) return;
+            const res = findBestMove(turn, activePersona.depth, activePersona.risk);
+            if (res && res.move) executeMove(res.move);
+        }
+
+        function stopReplay(resetLive = false) {
+            clearInterval(replayTimer);
+            replayTimer = null;
+            const playBtn = document.getElementById('replayPlayBtn');
+            if (playBtn) playBtn.textContent = '▶ Play';
+            if (resetLive) replayIndex = -1;
+        }
+
+        function stepReplay(delta) {
+            if (!history.length) return;
+            if (replayIndex === -1) replayIndex = history.length;
+            replayIndex = Math.max(0, Math.min(history.length, replayIndex + delta));
+            const label = document.getElementById('replayStepLabel');
+            if (replayIndex === history.length) {
+                replayIndex = -1;
+                if (label) label.textContent = 'Live';
+                renderAll();
+                return;
+            }
+            if (label) label.textContent = `Ply ${replayIndex}/${history.length}`;
+            renderAll();
+        }
+
+        function renderAll() {
+            const el = document.getElementById('chessBoard');
+            el.innerHTML = '';
+            const isReplaying = replayIndex !== -1 && history[replayIndex];
+            const viewBoard = isReplaying ? history[replayIndex].board : board;
+            const viewLastMove = isReplaying ? history[replayIndex].lastMove : lastMove;
+
+            legalMovesCache = (!isReplaying && selectedSq) ? getLegalMoves(turn, board).filter(m => m.from.r === selectedSq.r && m.from.c === selectedSq.c) : [];
+            const kingInCheck = inCheck(turn, viewBoard);
+
+            for (let vr = 0; vr < 8; vr++) {
+                for (let vc = 0; vc < 8; vc++) {
+                    const r = flipped ? 7 - vr : vr;
+                    const c = flipped ? 7 - vc : vc;
+                    const sq = document.createElement('div');
+                    const isLight = (r + c) % 2 === 0;
+                    sq.className = `square ${isLight ? 'light' : 'dark'}`;
+                    if (selectedSq && selectedSq.r === r && selectedSq.c === c) sq.classList.add('selected');
+                    if (showLastMove && viewLastMove && ((viewLastMove.from.r === r && viewLastMove.from.c === c) || (viewLastMove.to.r === r && viewLastMove.to.c === c))) sq.classList.add('last-move');
+                    if (premoveQueue.some(pm => (pm.from.r === r && pm.from.c === c) || (pm.to.r === r && pm.to.c === c))) sq.classList.add('premove-target');
+
+                    const p = viewBoard[r][c];
+                    if (kingInCheck && p?.color === turn && p?.type === 'k') sq.classList.add('in-check');
+                    if (showCoords && vc === 0) sq.innerHTML += `<span class="coord-rank">${8 - r}</span>`;
+                    if (showCoords && vr === 7) sq.innerHTML += `<span class="coord-file">${String.fromCharCode(97 + c)}</span>`;
+                    if (p) sq.innerHTML += `<div class="piece-svg">${getPieceSvg(p.color + p.type.toUpperCase())}</div>`;
+                    if (showRatings && viewLastMove?.rating && viewLastMove.to.r === r && viewLastMove.to.c === c) {
+                        sq.innerHTML += `<div class="move-rating-badge" style="background:${viewLastMove.rating.color}" title="${viewLastMove.rating.label}">${viewLastMove.rating.symbol}</div>`;
+                    }
+
+                    const targetMove = legalMovesCache.find(m => m.to.r === r && m.to.c === c);
+                    if (showLegalHints && targetMove) sq.innerHTML += p ? '<div class="legal-ring"></div>' : '<div class="legal-dot"></div>';
+
+                    sq.addEventListener('pointerdown', (e) => {
+                        if (e.button === 2 || drawMode) {
+                            arrowDragStart = { r, c };
+                            return;
+                        }
+                        if (gameOver || isPaused || isReplaying) return;
+                        if (turn !== playerColor) {
+                            // Premove queuing while bot is thinking
+                            if (selectedSq && board[selectedSq.r][selectedSq.c]?.color === playerColor) {
+                                premoveQueue.push({ from: { ...selectedSq }, to: { r, c } });
+                                selectedSq = null;
+                                showToast(`Premove queued (${premoveQueue.length})`);
+                                renderAll();
+                            } else if (p && p.color === playerColor) {
+                                selectedSq = { r, c };
+                                renderAll();
+                            }
+                            return;
+                        }
+                        if (targetMove) { executeMove(targetMove); return; }
+                        if (p && p.color === turn && turn === playerColor) {
+                            selectedSq = { r, c };
+                            dragState = { from: { r, c }, piece: p, started: false, sx: e.clientX, sy: e.clientY };
+                            renderAll();
+                        } else {
+                            selectedSq = null;
+                            renderAll();
+                        }
+                    });
+                    sq.addEventListener('pointerup', (e) => {
+                        if (arrowDragStart) {
+                            if (arrowDragStart.r !== r || arrowDragStart.c !== c) {
+                                arrows.push({ from: arrowDragStart, to: { r, c }, color: ARROW_COLORS[arrowColorIdx] });
+                                renderArrows();
+                            }
+                            arrowDragStart = null;
+                        }
+                    });
+                    sq.addEventListener('contextmenu', e => e.preventDefault());
+                    el.appendChild(sq);
+                }
+            }
+
+            // Eval Bar
+            const ev = evalBoard(board);
+            const pct = Math.max(4, Math.min(96, 50 + ev / 16));
+            document.getElementById('evalBarFill').style.height = `${flipped ? 100 - pct : pct}%`;
+            document.getElementById('turnStatus').textContent = gameOver ? 'Game Over' : (turn === playerColor ? 'Your turn' : `${activePersona.name} thinking...`);
+
+            // Move History
+            const histEl = document.getElementById('moveHistoryGrid');
+            histEl.innerHTML = '';
+            const counts = {};
+            for (const h of history) {
+                if (h.rating) counts[h.rating.label] = (counts[h.rating.label] || 0) + 1;
+            }
+            const summaryEl = document.getElementById('ratingSummaryGrid');
+            if (summaryEl) {
+                summaryEl.innerHTML = Object.values(MOVE_RATINGS).map(r =>
+                    `<div class="rounded bg-black/30 p-1" title="${r.label}"><div style="color:${r.color}" class="font-black">${r.symbol}</div><div class="text-[8px] text-slate-400 truncate">${r.label}</div><div class="text-slate-200 font-bold">${counts[r.label] || 0}</div></div>`
+                ).join('');
+            }
+            for (let i = 0; i < history.length; i += 2) {
+                const n = Math.floor(i / 2) + 1;
+                const r1 = history[i].rating ? `<span style="color:${history[i].rating.color}" class="font-black ml-1">${history[i].rating.symbol}</span>` : '';
+                const r2 = history[i+1]?.rating ? `<span style="color:${history[i+1].rating.color}" class="font-black ml-1">${history[i+1].rating.symbol}</span>` : '';
+                histEl.innerHTML += `<span class="text-slate-500">${n}.</span><span>${history[i].san}${r1}</span><span>${history[i+1]?.san || ''}${r2}</span>`;
+            }
+
+            renderArrows();
+            renderSparkline();
+        }
+
+        function renderArrows() {
+            const svg = document.getElementById('arrowSvg');
+            svg.innerHTML = '';
+            for (const a of arrows) {
+                const fx = ((flipped ? 7 - a.from.c : a.from.c) + 0.5) * 100;
+                const fy = ((flipped ? 7 - a.from.r : a.from.r) + 0.5) * 100;
+                const tx = ((flipped ? 7 - a.to.c : a.to.c) + 0.5) * 100;
+                const ty = ((flipped ? 7 - a.to.r : a.to.r) + 0.5) * 100;
+                svg.innerHTML += `<line x1="${fx}" y1="${fy}" x2="${tx}" y2="${ty}" stroke="${a.color}" stroke-width="14" stroke-linecap="round" opacity="0.82"/>`;
+                svg.innerHTML += `<circle cx="${tx}" cy="${ty}" r="14" fill="${a.color}" opacity="0.9"/>`;
+            }
+        }
+
+        function renderSparkline() {
+            const svg = document.getElementById('evalSparkline');
+            if (evalHistory.length < 2) { svg.innerHTML = '<line x1="0" y1="28" x2="260" y2="28" stroke="rgba(255,255,255,0.2)"/>'; return; }
+            const pts = evalHistory.map((v, i) => {
+                const x = (i / (evalHistory.length - 1)) * 260;
+                const y = Math.max(4, Math.min(52, 28 - v / 35));
+                return `${x.toFixed(1)},${y.toFixed(1)}`;
+            }).join(' ');
+            svg.innerHTML = `<line x1="0" y1="28" x2="260" y2="28" stroke="rgba(255,255,255,0.18)" stroke-dasharray="3 3"/><polyline fill="none" stroke="var(--accent)" stroke-width="2.2" points="${pts}"/>`;
+        }
+
+        function formatClock(s) {
+            if (baseMins === 0) return '--:--';
+            const m = Math.floor(Math.max(0, s) / 60);
+            const sec = Math.floor(Math.max(0, s) % 60);
+            return `${m}:${String(sec).padStart(2, '0')}`;
+        }
+        function updateClockUI() {
+            document.getElementById('topClock').textContent = formatClock(clocks[playerColor === 'w' ? 'b' : 'w']);
+            document.getElementById('bottomClock').textContent = formatClock(clocks[playerColor]);
+        }
+
+        // =====================================================================
+        // 6. POPULATE VISUAL PERSONA GALLERY & PUZZLES HUB
+        // =====================================================================
+        function renderPersonas() {
+            const grid = document.getElementById('personaGrid');
+            grid.innerHTML = '';
+            for (const p of getAllPersonas()) {
+                const card = document.createElement('div');
+                card.className = 'hover-blur-card';
+                card.innerHTML = `
+                    <div class="card-media h-28 w-full">${renderPersonaMedia(p)}</div>
+                    <div class="p-2.5 bg-black/55 border-t border-white/10">
+                        <div class="text-xs font-extrabold text-white truncate">${p.name}</div>
+                        <div class="text-[10px] text-slate-300 font-semibold">${p.elo} • ${p.style}</div>
+                    </div>
+                    <div class="card-hover-overlay">
+                        <div class="text-xs font-extrabold text-white mb-1">${p.name}</div>
+                        <p class="text-[10px] text-slate-200 leading-snug mb-2">${p.desc}</p>
+                        <span class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold text-slate-950" style="background:${p.accent}">Select</span>
+                    </div>`;
+                card.addEventListener('click', () => {
+                    activePersona = p;
+                    document.getElementById('topName').textContent = p.name;
+                    document.getElementById('topMeta').textContent = `Elo ${p.elo} • ${p.style}`;
+                    document.getElementById('topAvatar').innerHTML = renderPersonaMedia(p);
+                    document.getElementById('personaModal').classList.add('hidden');
+                    showToast(`Opponent set to ${p.name} (${p.elo})`);
+                });
+                grid.appendChild(card);
+            }
+        }
+
+        function renderMiniSvgBoard(fen) {
+            const { board: b } = parseFEN(fen);
+            let out = '<svg viewBox="0 0 80 80" class="w-full h-full block">';
+            for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+                out += `<rect x="${c*10}" y="${r*10}" width="10" height="10" fill="${(r+c)%2===0?'#ebecd0':'#739552'}"/>`;
+                const p = b[r][c];
+                if (p) out += `<circle cx="${c*10+5}" cy="${r*10+5}" r="3.4" fill="${p.color==='w'?'#fff':'#111'}" stroke="${p.color==='w'?'#111':'#eee'}" stroke-width="0.6"/>`;
+            }
+            return out + '</svg>';
+        }
+
+        function renderPuzzles() {
+            const q = document.getElementById('puzzleSearch').value.toLowerCase();
+            const d = document.getElementById('puzzleDiffFilter').value;
+            const grid = document.getElementById('puzzlesGrid');
+            grid.innerHTML = '';
+            PUZZLES.filter(p => (d === 'all' || p.diff === d) && (p.title.toLowerCase().includes(q) || p.motif.toLowerCase().includes(q))).forEach(p => {
+                const card = document.createElement('div');
+                card.className = 'hover-blur-card';
+                card.innerHTML = `
+                    <div class="card-media aspect-square w-full">${renderMiniSvgBoard(p.fen)}</div>
+                    <div class="p-2.5 bg-black/55 border-t border-white/10 flex items-center justify-between">
+                        <div>
+                            <div class="text-xs font-extrabold text-white">${p.title}</div>
+                            <div class="text-[10px] text-slate-300">${p.diff} • ${p.motif}</div>
+                        </div>
+                        <span class="mono text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">${p.elo}</span>
+                    </div>
+                    <div class="card-hover-overlay">
+                        <div class="text-xs font-extrabold text-white mb-1">${p.title}</div>
+                        <span class="px-3 py-1 rounded-lg bg-emerald-400 text-slate-950 text-[11px] font-extrabold">Solve Puzzle</span>
+                    </div>`;
+                card.addEventListener('click', () => {
+                    document.getElementById('puzzlesModal').classList.add('hidden');
+                    startNewGame(p.fen);
+                });
+                grid.appendChild(card);
+            });
+        }
+
+        // =====================================================================
+        // 7. AMBIENT THEME PARTICLE ANIMATIONS
+        // =====================================================================
+        const canvas = document.getElementById('ambientCanvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function initParticles() {
+            particles = Array.from({ length: 48 }, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                r: Math.random() * 3 + 1.2,
+                vx: (Math.random() - 0.5) * 0.6,
+                vy: Math.random() * 1.1 + 0.4,
+                a: Math.random() * 0.6 + 0.25
+            }));
+        }
+        initParticles();
+
+        function animateFX() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const theme = document.body.dataset.theme;
+            if (animEnabled && theme !== 'obsidian') {
+                for (const p of particles) {
+                    if (theme === 'christmas') {
+                        p.y += p.vy; p.x += Math.sin(p.y * 0.015) * 0.4;
+                        ctx.fillStyle = `rgba(224,242,254,${p.a})`;
+                        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+                    } else if (theme === 'halloween') {
+                        p.y -= p.vy * 0.9; p.x += Math.sin(p.y * 0.02) * 0.6;
+                        ctx.fillStyle = `rgba(249,115,22,${p.a})`;
+                        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+                    } else if (theme === 'sakura') {
+                        p.y += p.vy * 0.7; p.x += p.vx + 0.5;
+                        ctx.fillStyle = `rgba(244,114,182,${p.a})`;
+                        ctx.beginPath(); ctx.ellipse(p.x, p.y, p.r * 1.6, p.r, p.y * 0.02, 0, Math.PI * 2); ctx.fill();
+                    } else if (theme === 'midnight') {
+                        ctx.fillStyle = `rgba(199,210,254,${0.25 + Math.abs(Math.sin(Date.now()*0.002 + p.x)) * 0.6})`;
+                        ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.65, 0, Math.PI * 2); ctx.fill();
+                    }
+                    if (p.y > canvas.height + 10) { p.y = -10; p.x = Math.random() * canvas.width; }
+                    if (p.y < -10) { p.y = canvas.height + 10; p.x = Math.random() * canvas.width; }
+                    if (p.x > canvas.width + 10) p.x = -10;
+                    if (p.x < -10) p.x = canvas.width + 10;
+                }
+            }
+            requestAnimationFrame(animateFX);
+        }
+        requestAnimationFrame(animateFX);
+
+        // =====================================================================
+        // 8. EVENT BINDINGS
+        // =====================================================================
+        const openModal = id => { const m = document.getElementById(id); m.classList.remove('hidden'); m.classList.add('flex'); };
+        const closeModal = id => { const m = document.getElementById(id); m.classList.add('hidden'); m.classList.remove('flex'); };
+        document.querySelectorAll('.modal-close').forEach(b => b.addEventListener('click', () => closeModal(b.dataset.close)));
+
+        document.getElementById('toggleLogsBtn').addEventListener('click', () => document.getElementById('logsDrawer').classList.toggle('open'));
+        document.getElementById('closeLogsBtn').addEventListener('click', () => document.getElementById('logsDrawer').classList.remove('open'));
+        document.getElementById('toggleReviewBtn').addEventListener('click', () => document.getElementById('reviewDrawer').classList.toggle('open'));
+        document.getElementById('closeReviewBtn').addEventListener('click', () => document.getElementById('reviewDrawer').classList.remove('open'));
+        document.getElementById('clearLogsBtn').addEventListener('click', () => { document.getElementById('logsList').innerHTML = ''; });
+
+        document.getElementById('openPersonaBtn').addEventListener('click', () => { renderPersonas(); openModal('personaModal'); });
+        document.getElementById('openPuzzlesBtn').addEventListener('click', () => { renderPuzzles(); openModal('puzzlesModal'); });
+        document.getElementById('openModesBtn').addEventListener('click', () => openModal('modesModal'));
+        document.getElementById('openSettingsBtn').addEventListener('click', () => openModal('settingsModal'));
+        document.getElementById('openFenBtn').addEventListener('click', () => {
+            document.getElementById('fenInput').value = toFEN(board, turn);
+            openModal('fenModal');
+        });
+
+        document.getElementById('puzzleSearch').addEventListener('input', renderPuzzles);
+        document.getElementById('puzzleDiffFilter').addEventListener('change', renderPuzzles);
+
+        document.getElementById('zenModeBtn').addEventListener('click', () => document.body.classList.toggle('zen-mode'));
+        document.getElementById('exitZenBtn').addEventListener('click', () => document.body.classList.remove('zen-mode'));
+
+        const themeOrder = ['obsidian', 'christmas', 'halloween', 'sakura', 'midnight'];
+        document.getElementById('quickThemeBtn').addEventListener('click', () => {
+            const next = themeOrder[(themeOrder.indexOf(document.body.dataset.theme) + 1) % themeOrder.length];
+            document.body.dataset.theme = next;
+            document.querySelectorAll('.theme-thumb').forEach(b => b.classList.toggle('active', b.dataset.theme === next));
+            showToast(`Theme: ${next}`);
+        });
+
+        document.querySelectorAll('.theme-thumb').forEach(b => b.addEventListener('click', () => {
+            document.body.dataset.theme = b.dataset.theme;
+            document.querySelectorAll('.theme-thumb').forEach(x => x.classList.toggle('active', x === b));
+            showToast(`Theme: ${b.dataset.theme}`);
+        }));
+        document.querySelectorAll('.board-thumb').forEach(b => b.addEventListener('click', () => {
+            document.body.dataset.board = b.dataset.board;
+            document.querySelectorAll('.board-thumb').forEach(x => x.classList.toggle('active', x === b));
+            showToast(`Board: ${b.dataset.board}`);
+        }));
+        document.getElementById('toggleAnimCheckbox').addEventListener('change', e => { animEnabled = e.target.checked; });
+        document.getElementById('toggleRatingsCheckbox').addEventListener('change', e => { showRatings = e.target.checked; renderAll(); });
+        document.getElementById('toggleCoordsCheckbox').addEventListener('change', e => { showCoords = e.target.checked; renderAll(); });
+        document.getElementById('toggleLegalHintsCheckbox').addEventListener('change', e => { showLegalHints = e.target.checked; renderAll(); });
+        document.getElementById('toggleLastMoveCheckbox').addEventListener('change', e => { showLastMove = e.target.checked; renderAll(); });
+        document.querySelectorAll('.piece-style-btn').forEach(b => b.addEventListener('click', () => {
+            document.body.dataset.pieces = b.dataset.pieces;
+            renderAll();
+            showToast(`Piece Style: ${b.dataset.pieces}`);
+        }));
+        document.querySelectorAll('.sound-pack-btn').forEach(b => b.addEventListener('click', () => {
+            soundPack = b.dataset.pack;
+            playTone(540, 0.09);
+            showToast(`Sound Pack: ${soundPack}`);
+        }));
+        document.getElementById('toggleSoundCheckbox').addEventListener('change', e => {
+            soundEnabled = e.target.checked;
+            document.getElementById('soundIconOn').classList.toggle('hidden', !soundEnabled);
+            document.getElementById('soundIconOff').classList.toggle('hidden', soundEnabled);
+        });
+        document.querySelectorAll('.bot-pace-btn').forEach(b => b.addEventListener('click', () => {
+            botPace = b.dataset.pace;
+            document.querySelectorAll('.bot-pace-btn').forEach(x => {
+                const active = x === b;
+                x.className = active
+                    ? 'bot-pace-btn studio-btn py-1.5 rounded-xl bg-emerald-500/25 border border-emerald-400/50 font-bold text-[11px] text-white'
+                    : 'bot-pace-btn studio-btn py-1.5 rounded-xl bg-white/10 border border-white/15 font-bold text-[11px]';
+            });
+            showToast(`Bot Think Pace: ${botPace}`);
+        }));
+
+        // Custom Persona Sliders & Save Profile
+        const depthSlider = document.getElementById('customDepthSlider');
+        const riskSlider = document.getElementById('customRiskSlider');
+        const eloSlider = document.getElementById('customEloSlider');
+        depthSlider.addEventListener('input', () => { document.getElementById('customDepthVal').textContent = depthSlider.value; });
+        riskSlider.addEventListener('input', () => { document.getElementById('customRiskVal').textContent = `${riskSlider.value}%`; });
+        eloSlider.addEventListener('input', () => { document.getElementById('customEloVal').textContent = eloSlider.value; });
+        document.getElementById('saveCustomPersonaBtn').addEventListener('click', () => {
+            const name = (document.getElementById('customPersonaName').value || 'Custom Bot').trim();
+            const depth = Number(depthSlider.value);
+            const risk = Number(riskSlider.value) / 100;
+            const elo = Number(eloSlider.value);
+            const initials = name.split(/\s+/).map(w => w[0]).join('').toUpperCase().slice(0, 2) || 'CB';
+            const profile = { id: 'custom_' + Date.now(), name, elo, style: 'Custom Profile', desc: `Depth ${depth} • Risk ${Math.round(risk*100)}%`, depth, risk, bg1: '#1e1b4b', bg2: '#0f766e', init: initials, accent: '#2dd4bf' };
+            let saved = [];
+            try { saved = JSON.parse(localStorage.getItem(CUSTOM_PERSONAS_KEY) || '[]'); } catch (_) {}
+            saved.push(profile);
+            try { localStorage.setItem(CUSTOM_PERSONAS_KEY, JSON.stringify(saved)); } catch (_) {}
+            activePersona = profile;
+            document.getElementById('topName').textContent = profile.name;
+            document.getElementById('topMeta').textContent = `Elo ${profile.elo} • ${profile.style}`;
+            document.getElementById('topAvatar').innerHTML = makePortraitSvg(profile.bg1, profile.bg2, profile.init, profile.accent);
+            renderPersonas();
+            showToast(`Saved & selected ${profile.name}`);
+        });
+
+        // Cinema Auto-Replay Controls
+        document.getElementById('replayPrevBtn').addEventListener('click', () => { stopReplay(false); stepReplay(-1); });
+        document.getElementById('replayNextBtn').addEventListener('click', () => { stopReplay(false); stepReplay(1); });
+        document.getElementById('replayLiveBtn').addEventListener('click', () => { stopReplay(true); renderAll(); });
+        document.getElementById('replayPlayBtn').addEventListener('click', () => {
+            if (!history.length) { showToast('Play some moves first!'); return; }
+            if (replayTimer) { stopReplay(false); return; }
+            if (replayIndex === -1) replayIndex = 0;
+            const speed = Number(document.getElementById('replaySpeedSelect').value) || 850;
+            document.getElementById('replayPlayBtn').textContent = '⏸ Pause';
+            replayTimer = setInterval(() => {
+                if (replayIndex >= history.length - 1) {
+                    stopReplay(true);
+                    renderAll();
+                    return;
+                }
+                replayIndex++;
+                document.getElementById('replayStepLabel').textContent = `Ply ${replayIndex}/${history.length}`;
+                renderAll();
+            }, speed);
+        });
+
+        document.getElementById('newGameBtn').addEventListener('click', () => startNewGame());
+        function togglePause() {
+            if (gameOver) return;
+            isPaused = !isPaused;
+            document.getElementById('pauseOverlay').classList.toggle('active', isPaused);
+            document.getElementById('pauseBtn').textContent = isPaused ? 'Resume' : 'Pause';
+            if (isPaused) {
+                clearTimeout(botTimer);
+                showToast('Match Paused');
+            } else {
+                showToast('Match Resumed');
+                if (turn !== playerColor) scheduleBotMove();
+            }
+        }
+        document.getElementById('pauseBtn').addEventListener('click', togglePause);
+        document.getElementById('resumeOverlayBtn').addEventListener('click', togglePause);
+        document.getElementById('resignBtn').addEventListener('click', () => {
+            if (gameOver) return;
+            gameOver = true;
+            isPaused = false;
+            clearTimeout(botTimer);
+            document.getElementById('pauseOverlay').classList.remove('active');
+            const winner = playerColor === 'w' ? 'Black' : 'White';
+            const msg = `You resigned. ${winner} wins!`;
+            document.getElementById('turnStatus').textContent = msg;
+            document.getElementById('coachCommentary').textContent = `Match ended by resignation (${winner} wins). Start a new game or review your moves.`;
+            logMsg('GAME', msg);
+            showToast(msg);
+        });
+        document.getElementById('flipBtn').addEventListener('click', () => { flipped = !flipped; renderAll(); });
+        document.getElementById('undoBtn').addEventListener('click', () => {
+            if (!history.length) return;
+            const prev = history.pop();
+            board = prev.board; turn = prev.turn; lastMove = prev.lastMove;
+            if (prev.castlingRights) castlingRights = prev.castlingRights;
+            enPassantSq = prev.enPassantSq || null;
+            if (prev.checksCount) checksCount = prev.checksCount;
+            if (typeof prev.halfMoveClock === 'number') halfMoveClock = prev.halfMoveClock;
+            evalHistory.pop(); gameOver = false;
+            renderAll();
+        });
+        document.getElementById('hintBtn').addEventListener('click', () => {
+            const res = findBestMove(turn, 2, 0);
+            if (res && res.move) {
+                arrows = [{ from: res.move.from, to: res.move.to, color: '#38bdf8' }];
+                renderArrows();
+                showToast(`Hint: ${coordAlg(res.move.from.r, res.move.from.c)} → ${coordAlg(res.move.to.r, res.move.to.c)}`);
+            }
+        });
+
+        // Draw Arrow Mode & Clear Arrows
+        document.getElementById('drawModeBtn').addEventListener('click', () => {
+            drawMode = !drawMode;
+            arrowColorIdx = (arrowColorIdx + (drawMode ? 0 : 1)) % ARROW_COLORS.length;
+            const dot = document.getElementById('drawColorDot');
+            if (dot) dot.style.background = ARROW_COLORS[arrowColorIdx];
+            document.getElementById('drawModeBtn').classList.toggle('ring-2', drawMode);
+            document.getElementById('drawModeBtn').classList.toggle('ring-emerald-400', drawMode);
+            showToast(drawMode ? 'Arrow Draw Mode ON (drag on board)' : 'Arrow Draw Mode OFF');
+        });
+        document.getElementById('clearArrowsBtn').addEventListener('click', () => {
+            arrows = [];
+            renderArrows();
+        });
+
+        // Modes, Time Controls & Side Selection Handlers
+        document.querySelectorAll('.mode-preset').forEach(btn => btn.addEventListener('click', () => {
+            gameMode = btn.dataset.mode;
+            document.querySelectorAll('.mode-preset').forEach(b => {
+                const active = b === btn;
+                b.className = active
+                    ? 'mode-preset studio-btn py-1.5 px-2 rounded-xl bg-emerald-500/25 border border-emerald-400/50 text-[11px] font-bold text-white'
+                    : 'mode-preset studio-btn py-1.5 px-2 rounded-xl bg-white/10 border border-white/10 text-[11px] font-bold text-slate-200';
+            });
+        }));
+        document.querySelectorAll('.time-preset').forEach(btn => btn.addEventListener('click', () => {
+            baseMins = Number(btn.dataset.mins);
+            incSecs = Number(btn.dataset.inc);
+            document.querySelectorAll('.time-preset').forEach(b => {
+                b.classList.toggle('ring-2', b === btn);
+                b.classList.toggle('ring-emerald-400', b === btn);
+            });
+        }));
+        document.querySelectorAll('.side-preset').forEach(btn => btn.addEventListener('click', () => {
+            sideSelection = btn.dataset.side;
+            if (sideSelection === 'w' || sideSelection === 'b') {
+                playerColor = sideSelection;
+                flipped = playerColor === 'b';
+            }
+            document.querySelectorAll('.side-preset').forEach(b => {
+                const active = b === btn;
+                b.className = active
+                    ? 'side-preset studio-btn py-2 rounded-xl bg-white text-slate-900 text-xs font-extrabold'
+                    : 'side-preset studio-btn py-2 rounded-xl bg-white/10 text-white text-xs font-extrabold';
+            });
+        }));
+        document.getElementById('applyModeBtn').addEventListener('click', () => {
+            closeModal('modesModal');
+            startNewGame();
+            showToast(`Started ${gameMode.toUpperCase()} (${baseMins ? `${baseMins}|${incSecs}` : 'Untimed'})`);
+        });
+
+        // FEN Import / Export Handlers
+        document.getElementById('loadFenBtn').addEventListener('click', () => {
+            const val = document.getElementById('fenInput').value.trim();
+            if (!val) return;
+            try {
+                startNewGame(val);
+                closeModal('fenModal');
+                showToast('FEN loaded successfully');
+            } catch (e) {
+                showToast('Invalid FEN string');
+            }
+        });
+        document.getElementById('copyFenBtn').addEventListener('click', () => {
+            const inp = document.getElementById('fenInput');
+            inp.select();
+            try { navigator.clipboard.writeText(inp.value); } catch (_) { document.execCommand('copy'); }
+            showToast('FEN copied to clipboard');
+        });
+
+        // Full Game Review Summary Button
+        document.getElementById('runFullReviewBtn').addEventListener('click', () => {
+            if (!history.length) {
+                showToast('Play a few moves first to analyze!');
+                return;
+            }
+            const counts = { Brilliant: 0, Great: 0, Best: 0, Inaccuracy: 0, Mistake: 0, Blunder: 0 };
+            for (const h of history) {
+                if (h.rating && counts[h.rating.label] !== undefined) counts[h.rating.label]++;
+            }
+            const headline = document.getElementById('coachRatingHeadline');
+            headline.textContent = `Review Complete (${history.length} plies)`;
+            headline.style.color = '#34d399';
+            document.getElementById('coachCommentary').textContent =
+                `Brilliant: ${counts.Brilliant} • Great: ${counts.Great} • Best: ${counts.Best} • Inaccuracy: ${counts.Inaccuracy} • Mistake: ${counts.Mistake} • Blunder: ${counts.Blunder}.`;
+            showToast('Game review summary updated');
+        });
+
+        // Global Drag-to-Move Pointer Handlers (Mouse & Touch)
+        const dragGhost = document.getElementById('dragGhost');
+        window.addEventListener('pointermove', (e) => {
+            if (!dragState) return;
+            const dist = Math.hypot(e.clientX - dragState.sx, e.clientY - dragState.sy);
+            if (!dragState.started && dist > 6) {
+                dragState.started = true;
+                dragGhost.innerHTML = getPieceSvg(dragState.piece.color + dragState.piece.type.toUpperCase());
+                dragGhost.style.display = 'block';
+            }
+            if (dragState.started) {
+                dragGhost.style.left = `${e.clientX}px`;
+                dragGhost.style.top = `${e.clientY}px`;
+            }
+        });
+        window.addEventListener('pointerup', (e) => {
+            if (!dragState) return;
+            const st = dragState;
+            dragState = null;
+            dragGhost.style.display = 'none';
+            if (st.started) {
+                const rect = document.getElementById('chessBoard').getBoundingClientRect();
+                const vc = Math.floor(((e.clientX - rect.left) / rect.width) * 8);
+                const vr = Math.floor(((e.clientY - rect.top) / rect.height) * 8);
+                if (vr >= 0 && vr < 8 && vc >= 0 && vc < 8) {
+                    const tr = flipped ? 7 - vr : vr;
+                    const tc = flipped ? 7 - vc : vc;
+                    const move = getLegalMoves(turn, board).find(m => m.from.r === st.from.r && m.from.c === st.from.c && m.to.r === tr && m.to.c === tc);
+                    if (move) executeMove(move);
+                }
+            }
+        });
+
+        // Init Default Opponent Avatar & Start Game
+        document.getElementById('topAvatar').innerHTML = renderPersonaMedia(activePersona);
+        clearInterval(clockTimer);
+        clockTimer = setInterval(() => {
+            if (gameOver || isPaused || baseMins === 0 || history.length === 0) return;
+            clocks[turn] = Math.max(0, clocks[turn] - 0.5);
+            updateClockUI();
+            if (clocks[turn] <= 0) {
+                gameOver = true;
+                showToast(`Time Out! ${turn === 'w' ? 'Black' : 'White'} wins on time.`);
+            }
+        }, 500);
+
+        startNewGame();
+    })();
+    </script>
+</body>
+</html>
